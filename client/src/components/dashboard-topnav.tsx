@@ -59,25 +59,8 @@ export function DashboardTopNav({
           </div>
         )}
 
-        {/* Left side - empty for now, could add breadcrumbs */}
-        <div className="hidden lg:block">
-          {/* Could add page title or breadcrumbs here */}
-        </div>
-
         {/* Right side - User profile and actions */}
         <div className="flex items-center space-x-3 ml-auto">
-          {/* Go Back Button */}
-          {onGoBack && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onGoBack}
-              className="hidden sm:flex"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Go Back
-            </Button>
-          )}
 
           {/* User Profile Dropdown */}
           <DropdownMenu>
@@ -93,7 +76,7 @@ export function DashboardTopNav({
                     <p className="text-sm font-medium text-slate-900 truncate max-w-32">
                       {user.email}
                     </p>
-                    <p className="text-xs text-slate-500">Active Subscription</p>
+                    <p className="text-xs text-slate-500">23 days remaining</p>
                   </div>
                 </div>
                 <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
@@ -104,22 +87,12 @@ export function DashboardTopNav({
                 <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium leading-none">{user.email}</p>
                   <p className="text-xs leading-none text-muted-foreground">
-                    Active Subscription
+                    23 days remaining
                   </p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               
-              {/* Mobile Go Back Button */}
-              {onGoBack && (
-                <>
-                  <DropdownMenuItem onClick={onGoBack} className="sm:hidden">
-                    <ArrowLeft className="w-4 h-4 mr-2" />
-                    Go Back
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="sm:hidden" />
-                </>
-              )}
               
               <DropdownMenuItem>
                 <User className="w-4 h-4 mr-2" />

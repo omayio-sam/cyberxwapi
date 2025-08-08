@@ -356,41 +356,29 @@ export function ApiKeysPage() {
             </Card>
           )}
 
-          {/* API Usage Example */}
+          {/* How to Use */}
           <Card>
             <CardHeader>
-              <CardTitle>API Usage Example</CardTitle>
+              <CardTitle>How to Use Your API Key</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="bg-slate-900 text-slate-100 p-4 rounded-lg text-sm font-mono overflow-x-auto">
-                  <div className="text-emerald-400 mb-2">// JavaScript Example</div>
-                  <div className="text-white">
-{`const response = await fetch('https://your-domain.replit.app/api/send-message', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'X-API-Key': '`}<span className="text-yellow-400">cyber-x_your-api-key-here</span>{`'
-  },
-  body: JSON.stringify({
-    to: '+254712345678',
-    message: 'Hello from CYBER-X API!'
-  })
-});
-
-const data = await response.json();
-console.log(data);`}
-                  </div>
-                </div>
-                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
-                  <div className="flex items-center space-x-2">
-                    <CheckCircle className="w-5 h-5 text-emerald-600" />
-                    <div className="font-semibold text-emerald-800">CYBER-X API Key Format</div>
-                  </div>
-                  <p className="text-emerald-700 text-sm mt-2">
-                    All API keys are automatically generated with the <code className="bg-emerald-100 px-1 rounded">cyber-x_</code> prefix. 
-                    This identifies your keys as part of the CYBER-X platform.
-                  </p>
+                <div className="text-sm text-slate-600">
+                  <p className="mb-3">Use your API key to send WhatsApp messages from external applications:</p>
+                  <ul className="space-y-2">
+                    <li className="flex items-center">
+                      <CheckCircle className="w-4 h-4 text-emerald-600 mr-2" />
+                      Include your API key in the <code className="bg-slate-100 px-1 rounded text-xs">X-API-Key</code> header
+                    </li>
+                    <li className="flex items-center">
+                      <CheckCircle className="w-4 h-4 text-emerald-600 mr-2" />
+                      Send POST requests to <code className="bg-slate-100 px-1 rounded text-xs">/api/send-message</code>
+                    </li>
+                    <li className="flex items-center">
+                      <CheckCircle className="w-4 h-4 text-emerald-600 mr-2" />
+                      All API keys use the <code className="bg-slate-100 px-1 rounded text-xs">cyber-x_</code> format
+                    </li>
+                  </ul>
                 </div>
               </div>
             </CardContent>
