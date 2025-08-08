@@ -30,6 +30,7 @@ interface ApiKey {
 
 export function ApiKeysPage() {
   const [showApiKey, setShowApiKey] = useState(false);
+  const [fullApiKey, setFullApiKey] = useState<string>('');
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -45,16 +46,19 @@ export function ApiKeysPage() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
+      setFullApiKey(data.apiKey); // Store full key for copying
+      setShowApiKey(true); // Automatically show the new key
+      
       toast({
         title: "API Key Regenerated",
         description: "Your new API key has been generated successfully.",
       });
       
-      // Show the new API key temporarily
+      // Copy full key to clipboard
       navigator.clipboard.writeText(data.apiKey);
       toast({
-        title: "API Key Copied",
-        description: "Your new API key has been copied to clipboard.",
+        title: "✅ Full API Key Copied",
+        description: "Your complete API key has been copied to clipboard.",
       });
     },
     onError: (error: any) => {
@@ -78,11 +82,18 @@ export function ApiKeysPage() {
   const usagePercentage = activeApiKey ? (activeApiKey.creditsUsed / activeApiKey.creditsLimit) * 100 : 0;
 
   const copyApiKey = () => {
-    if (activeApiKey) {
-      navigator.clipboard.writeText(`${activeApiKey.keyPrefix}...`);
+    if (fullApiKey) {
+      // Copy the full API key if available
+      navigator.clipboard.writeText(fullApiKey);
       toast({
-        title: "API Key Copied",
-        description: "API key prefix copied to clipboard.",
+        title: "✅ Full API Key Copied",
+        description: "Your complete API key has been copied to clipboard.",
+      });
+    } else {
+      toast({
+        title: "API Key Not Available",
+        description: "Please regenerate your API key to copy the full key.",
+        variant: "destructive",
       });
     }
   };
@@ -238,7 +249,7 @@ export function ApiKeysPage() {
                     </div>
                   </div>
                   <div className="flex items-center mt-2 text-xs">
-                    <Badge className={getUsageBadgeColor(usagePercentage)} size="sm">
+                    <Badge className={getUsageBadgeColor(usagePercentage)}>
                       {usagePercentage.toFixed(1)}% used
                     </Badge>
                   </div>
@@ -344,6 +355,47 @@ export function ApiKeysPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* API Usage Example */}
+          <Card>
+            <CardHeader>
+              <CardTitle>API Usage Example</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="bg-slate-900 text-slate-100 p-4 rounded-lg text-sm font-mono overflow-x-auto">
+                  <div className="text-emerald-400 mb-2">// JavaScript Example</div>
+                  <div className="text-white">
+{`const response = await fetch('https://your-domain.replit.app/api/send-message', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-API-Key': '`}<span className="text-yellow-400">your-full-api-key-here</span>{`',
+    '`}<span className="text-red-400">cyber-x</span>{`': '`}<span className="text-red-400">true</span>{`'
+  },
+  body: JSON.stringify({
+    to: '+254712345678',
+    message: 'Hello from CYBER-X API!'
+  })
+});
+
+const data = await response.json();
+console.log(data);`}
+                  </div>
+                </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                  <div className="flex items-center space-x-2">
+                    <AlertTriangle className="w-5 h-5 text-amber-600" />
+                    <div className="font-semibold text-amber-800">Required: cyber-x Header</div>
+                  </div>
+                  <p className="text-amber-700 text-sm mt-2">
+                    All external API requests MUST include the header <code className="bg-amber-100 px-1 rounded">cyber-x: true</code>. 
+                    Requests without this header will be rejected with a 401 error.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Security Best Practices */}
           <Card>

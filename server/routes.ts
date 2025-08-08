@@ -879,11 +879,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Public API endpoint for sending messages
+  // Public API endpoint for sending messages - requires cyber-x header
   app.post('/api/send-message', 
     apiRateLimit.middleware(),
     authenticateApiKey,
     async (req, res) => {
+      // Check for required cyber-x header
+      const cyberXHeader = req.headers['cyber-x'] || req.headers['Cyber-X'];
+      if (!cyberXHeader || cyberXHeader !== 'true') {
+        return res.status(401).json({ 
+          success: false, 
+          error: 'Missing or invalid cyber-x header. Please include "cyber-x: true" in your request headers.' 
+        });
+      }
+      
       const authReq = req as AuthenticatedRequest;
       
       try {
@@ -923,8 +932,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
             result.messageId
           );
 
-          // Increment API key usage
-          await storage.incrementApiKeyUsage((req as any).apiKeyId);
+          // Update API key usage statistics and user activity
+          const activeApiKey = await storage.getApiKeyById((req as any).apiKeyId);
+          if (activeApiKey) {
+            await storage.updateApiKey((req as any).apiKeyId, {
+              creditsUsed: (activeApiKey.creditsUsed || 0) + 1,
+              lastUsedAt: new Date()
+            });
+          }
+
+          // Update user's last activity
+          await storage.updateUser(authReq.user.userId, {
+            lastLoginAt: new Date()
+          });
+
+          console.log('✅ External API message sent - System updated:', {
+            messageId: result.messageId,
+            userId: authReq.user.userId,
+            recipient: validatedData.to,
+            source: 'External API with cyber-x header',
+            timestamp: new Date().toISOString()
+          });
 
           res.json({
             success: true,
