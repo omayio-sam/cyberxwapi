@@ -133,6 +133,7 @@ class WhatsAppService {
     const socket = makeWASocket({
       auth: state,
       printQRInTerminal: false,
+      browser: ['CYBERX(API)', 'CYBERX(API)', 'Windows'],
     });
     
     // Immediately store session in memory as connected
@@ -204,85 +205,12 @@ class WhatsAppService {
       const socket = makeWASocket({
         auth: state,
         printQRInTerminal: false,
+        browser: ['CYBERX(API)', 'CYBERX(API)', 'Windows'],
       });
 
       let qrCode: string | null = null;
-
-      socket.ev.on('connection.update', async (update) => {
-        const { connection, lastDisconnect, qr } = update;
-
-        if (qr) {
-          try {
-            qrCode = await QRCode.toDataURL(qr);
-            
-            // Store QR code in database with expiry
-            const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-            const instance = await storage.getInstanceByUserId(userId);
-            if (instance) {
-              await storage.updateInstance(instance._id, {
-                qrCode,
-                qrExpiry: expiryTime,
-                isConnected: false,
-              });
-            }
-
-            // Update in-memory session
-            const session = this.sessions.get(userId);
-            if (session) {
-              session.qr = qrCode;
-            }
-          } catch (error) {
-            console.error('Error generating QR code:', error);
-          }
-        }
-
-        if (connection === 'close') {
-          const shouldReconnect = (lastDisconnect?.error as Boom)?.output?.statusCode !== DisconnectReason.loggedOut;
-          
-          if (shouldReconnect) {
-            console.log('Connection closed, reconnecting...');
-            setTimeout(() => this.initializeSession(userId), 3000);
-          } else {
-            console.log('Connection closed, user logged out');
-            const instance = await storage.getInstanceByUserId(userId);
-            if (instance) {
-              await storage.updateInstance(instance._id, {
-                isConnected: false,
-                phoneNumber: undefined,
-                sessionData: undefined,
-              });
-            }
-            this.sessions.delete(userId);
-          }
-        } else if (connection === 'open') {
-          console.log('WhatsApp connection opened for user:', userId);
-          
-          const phoneNumber = socket.user?.id.split(':')[0] || null;
-          
-          const instance = await storage.getInstanceByUserId(userId);
-          if (instance) {
-            await storage.updateInstance(instance._id, {
-              isConnected: true,
-              phoneNumber: phoneNumber || undefined,
-              qrCode: undefined,
-              qrExpiry: undefined,
-              status: 'active',
-            });
-          }
-
-          // Update in-memory session
-          const session = this.sessions.get(userId);
-          if (session) {
-            session.isConnected = true;
-            session.phoneNumber = phoneNumber || null;
-            session.qr = null;
-          }
-        }
-      });
-
-      socket.ev.on('creds.update', saveCreds);
-
-      // Store session in memory
+      
+      // Store session in memory immediately
       this.sessions.set(userId, {
         socket,
         qr: qrCode,
@@ -290,7 +218,102 @@ class WhatsAppService {
         phoneNumber: null,
       });
 
-      return qrCode;
+      // Return a promise that resolves when QR code is generated or connection established
+      return new Promise((resolve, reject) => {
+        // Set a timeout to return existing QR code if available
+        const timeout = setTimeout(() => {
+          const session = this.sessions.get(userId);
+          if (session?.qr) {
+            resolve(session.qr);
+          } else {
+            resolve(null);
+          }
+        }, 5000); // Wait 5 seconds for QR generation
+
+        socket.ev.on('connection.update', async (update) => {
+          const { connection, lastDisconnect, qr } = update;
+
+          if (qr) {
+            try {
+              qrCode = await QRCode.toDataURL(qr);
+              
+              // Store QR code in database with expiry
+              const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+              const instance = await storage.getInstanceByUserId(userId);
+              if (instance) {
+                await storage.updateInstance(instance._id, {
+                  qrCode,
+                  qrExpiry: expiryTime,
+                  isConnected: false,
+                });
+              }
+
+              // Update in-memory session
+              const session = this.sessions.get(userId);
+              if (session) {
+                session.qr = qrCode;
+              }
+              
+              // Resolve the promise with the QR code
+              clearTimeout(timeout);
+              resolve(qrCode);
+            } catch (error) {
+              console.error('Error generating QR code:', error);
+              clearTimeout(timeout);
+              reject(error);
+            }
+          }
+
+          if (connection === 'close') {
+            const shouldReconnect = (lastDisconnect?.error as Boom)?.output?.statusCode !== DisconnectReason.loggedOut;
+            
+            if (shouldReconnect) {
+              console.log('Connection closed, reconnecting...');
+              setTimeout(() => this.initializeSession(userId), 3000);
+            } else {
+              console.log('Connection closed, user logged out');
+              const instance = await storage.getInstanceByUserId(userId);
+              if (instance) {
+                await storage.updateInstance(instance._id, {
+                  isConnected: false,
+                  phoneNumber: undefined,
+                  sessionData: undefined,
+                });
+              }
+              this.sessions.delete(userId);
+            }
+          } else if (connection === 'open') {
+            console.log('WhatsApp connection opened for user:', userId);
+            
+            const phoneNumber = socket.user?.id.split(':')[0] || null;
+            
+            const instance = await storage.getInstanceByUserId(userId);
+            if (instance) {
+              await storage.updateInstance(instance._id, {
+                isConnected: true,
+                phoneNumber: phoneNumber || undefined,
+                qrCode: undefined,
+                qrExpiry: undefined,
+                status: 'active',
+              });
+            }
+
+            // Update in-memory session
+            const session = this.sessions.get(userId);
+            if (session) {
+              session.isConnected = true;
+              session.phoneNumber = phoneNumber || null;
+              session.qr = null;
+            }
+            
+            // Clear timeout and resolve (connection successful)
+            clearTimeout(timeout);
+            resolve(null); // No QR needed since connected
+          }
+        });
+
+        socket.ev.on('creds.update', saveCreds);
+      });
     } catch (error) {
       console.error('Error initializing WhatsApp session:', error);
       throw new Error('Failed to initialize WhatsApp session');
