@@ -34,9 +34,6 @@ interface WhatsAppInstance {
 interface DashboardSidebarProps {
   currentPage: string;
   onPageChange: (page: string) => void;
-  user: { email: string; id: string };
-  onLogout: () => void;
-  onGoBack?: () => void;
 }
 
 const sidebarItems = [
@@ -49,11 +46,7 @@ const sidebarItems = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, onGoBack }: DashboardSidebarProps) {
-
-  const getInitials = (email: string) => {
-    return email.split('@')[0].substring(0, 2).toUpperCase();
-  };
+export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebarProps) {
 
   // Generate random instance ID
   const generateInstanceId = () => {
@@ -252,51 +245,13 @@ export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, on
         </div>
       </nav>
 
-      {/* User Profile & Actions */}
-      <div className="border-t border-slate-200 p-4 space-y-3">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center">
-            <span className="text-sm font-medium text-slate-700">
-              {getInitials(user.email)}
-            </span>
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-medium text-slate-900 truncate">{user.email}</p>
-            <p className="text-xs text-slate-500">Active Subscription</p>
-          </div>
-        </div>
-        
-        {/* Action Buttons */}
-        <div className="space-y-2">
-          {onGoBack && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onGoBack}
-              className="w-full justify-start text-slate-600 hover:text-slate-900"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Go Back
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onLogout}
-            className="w-full justify-start text-slate-600 hover:text-slate-900"
-          >
-            <LogOut className="w-4 h-4 mr-2" />
-            Sign out
-          </Button>
-        </div>
-      </div>
     </>
   );
 
   return (
     <>
-      {/* Sidebar - Always visible and stuck on all screen sizes */}
-      <div className="fixed inset-y-0 left-0 z-30 w-80 bg-white border-r border-slate-200 shadow-lg flex flex-col max-h-screen overflow-hidden">
+      {/* Sidebar - Always visible and stuck, responsive width */}
+      <div className="fixed inset-y-0 left-0 z-30 w-64 lg:w-80 bg-white border-r border-slate-200 shadow-lg flex flex-col max-h-screen overflow-hidden">
         <SidebarContent />
       </div>
     </>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/use-auth';
 import { DashboardSidebar } from '@/components/dashboard-sidebar';
+import { DashboardTopNav } from '@/components/dashboard-topnav';
 import { OverviewPage } from '@/components/dashboard-pages/overview';
 import { PlaygroundPage } from '@/components/dashboard-pages/playground';
 import { ApiKeysPage } from '@/components/dashboard-pages/api-keys';
@@ -14,6 +15,7 @@ import { InstanceManagementPage } from '@/components/dashboard-pages/instance-ma
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const [currentPage, setCurrentPage] = useState('overview');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
 
   if (!user) {
@@ -55,19 +57,42 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Sidebar */}
-      <DashboardSidebar
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        user={user}
-        onLogout={handleLogout}
-        onGoBack={handleGoBack}
-      />
+    <div className="min-h-screen">
+      {/* Mobile Overlay */}
+      {isMobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
 
-      {/* Main Content - Updated for always visible sidebar */}
-      <div className="pl-80">
-        <main className="px-4 py-8 lg:px-8">
+      {/* Sidebar */}
+      <div className={`
+        fixed inset-y-0 left-0 z-30 transform transition-transform duration-300 ease-in-out lg:translate-x-0
+        ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+      `}>
+        <DashboardSidebar
+          currentPage={currentPage}
+          onPageChange={(page) => {
+            setCurrentPage(page);
+            setIsMobileMenuOpen(false);
+          }}
+        />
+      </div>
+
+      {/* Main Content */}
+      <div className="lg:pl-80 pl-0 min-h-screen bg-slate-50">
+        {/* Top Navigation */}
+        <DashboardTopNav
+          user={user}
+          onLogout={handleLogout}
+          onGoBack={handleGoBack}
+          onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          isMobileMenuOpen={isMobileMenuOpen}
+        />
+        
+        {/* Page Content */}
+        <main className="px-4 py-6 lg:px-8">
           {renderCurrentPage()}
         </main>
       </div>
