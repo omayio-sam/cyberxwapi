@@ -540,6 +540,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: 'sent'
       });
 
+      res.setHeader('Content-Type', 'application/json');
       res.json({
         success: true,
         messageId: messageId
@@ -547,6 +548,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
     } catch (error) {
       console.error('Dashboard send message error:', error);
+      res.setHeader('Content-Type', 'application/json');
       res.status(500).json({
         success: false,
         error: 'Failed to send message: ' + error.message

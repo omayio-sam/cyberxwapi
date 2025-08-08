@@ -2,8 +2,27 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    let errorMessage = res.statusText;
+    
+    try {
+      const contentType = res.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        const errorData = await res.json();
+        errorMessage = errorData.message || errorData.error || JSON.stringify(errorData);
+      } else {
+        const text = await res.text();
+        // If it's HTML, just use a generic error message
+        if (text.includes('<!DOCTYPE') || text.includes('<html')) {
+          errorMessage = 'Server error occurred';
+        } else {
+          errorMessage = text || res.statusText;
+        }
+      }
+    } catch (parseError) {
+      errorMessage = res.statusText || 'Unknown error';
+    }
+    
+    throw new Error(`${res.status}: ${errorMessage}`);
   }
 }
 
