@@ -14,6 +14,7 @@ export interface IStorage {
   // API Key methods
   getApiKeyByHash(keyHash: string): Promise<(ApiKeyType & { user: UserType }) | undefined>;
   getApiKeysByUserId(userId: string): Promise<ApiKeyType[]>;
+  getActiveApiKeyByUserId(userId: string): Promise<ApiKeyType | undefined>;
   createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string }): Promise<ApiKeyType>;
   updateApiKey(id: string, updates: Partial<ApiKeyType>): Promise<ApiKeyType | undefined>;
   incrementApiKeyUsage(id: string): Promise<void>;
@@ -145,6 +146,17 @@ export class SaaSStorage implements IStorage {
     } catch (error) {
       console.error('Error fetching API keys:', error);
       return [];
+    }
+  }
+
+  async getActiveApiKeyByUserId(userId: string): Promise<ApiKeyType | undefined> {
+    try {
+      const apiKey = await ApiKey.findOne({ userId, isActive: true });
+      if (!apiKey) return undefined;
+      return convertObjectId(apiKey.toObject());
+    } catch (error) {
+      console.error('Error fetching active API key by user ID:', error);
+      return undefined;
     }
   }
 

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { apiRequest } from '@/lib/queryClient';
+import { apiRequest, queryClient } from '@/lib/queryClient';
 import { 
   Send, 
   Code, 
@@ -62,10 +62,21 @@ export function PlaygroundPage() {
     onSuccess: (data) => {
       setResponse(data);
       if (data.success) {
+        // Invalidate all related caches to update the entire system
+        queryClient.invalidateQueries({ queryKey: ['/api/user/messages'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user/profile'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/status'] });
+        
         toast({
-          title: "Message Sent",
-          description: `Message sent successfully. ID: ${data.messageId}`,
+          title: "✅ Message Sent",
+          description: `Message sent successfully! System updated across all areas.`,
         });
+        
+        // Clear form after successful send
+        setPhoneNumber('');
+        setMessage('');
+        console.log('🔄 System caches invalidated - UI will refresh with latest data');
       } else {
         toast({
           title: "Message Failed",

@@ -531,17 +531,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Send message via WhatsApp
       const messageId = await whatsappService.sendMessage(authReq.user.userId, to, message);
       
-      // Create message history record
+      // Get user's instance for message history
       const instance = await storage.getInstanceByUserId(authReq.user.userId);
-      if (instance) {
-        await storage.createMessageHistory({
-          userId: authReq.user.userId,
-          instanceId: instance._id,
-          recipient: to,
-          message: message,
-          status: 'sent'
+      if (!instance) {
+        throw new Error('No WhatsApp instance found for user');
+      }
+
+      // Update API key usage statistics
+      const activeApiKey = await storage.getActiveApiKeyByUserId(authReq.user.userId);
+      if (activeApiKey) {
+        await storage.updateApiKey(activeApiKey._id, {
+          creditsUsed: (activeApiKey.creditsUsed || 0) + 1,
+          lastUsedAt: new Date()
         });
       }
+
+      // Create message history record
+      await storage.createMessageHistory({
+        userId: authReq.user.userId,
+        instanceId: instance._id,
+        recipient: to,
+        message: message,
+        status: 'sent'
+      });
+
+      // Update user's last activity
+      await storage.updateUser(authReq.user.userId, {
+        lastLoginAt: new Date()
+      });
+
+      console.log('✅ System updated:', {
+        messageId,
+        userId: authReq.user.userId,
+        recipient: to,
+        apiKeyUsage: activeApiKey ? (activeApiKey.creditsUsed || 0) + 1 : 'No API key',
+        timestamp: new Date().toISOString()
+      });
 
       res.setHeader('Content-Type', 'application/json');
       res.json({
