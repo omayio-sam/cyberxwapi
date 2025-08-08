@@ -107,3 +107,18 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* Borderless table styling */
+.table-borderless {
+  border: none !important;
+}
+
+.table-borderless thead tr,
+.table-borderless tbody tr {
+  border: none !important;
+}
+
+.table-borderless thead th,
+.table-borderless tbody td {
+  border: none !important;
+}

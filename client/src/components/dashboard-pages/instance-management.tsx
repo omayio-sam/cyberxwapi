@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 import { 
@@ -286,110 +287,90 @@ export function InstanceManagementPage() {
               </Button>
             </div>
           ) : (
-            <div className="space-y-4">
-              {instances.map((instance) => (
-                <div key={instance.id} className="border border-slate-200 rounded-lg p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center space-x-4">
-                      {getStatusIcon(instance.status)}
-                      <div>
-                        <div className="flex items-center space-x-3 mb-2">
-                          <h3 className="text-lg font-semibold text-slate-900">
-                            {instance.phoneNumber}
-                          </h3>
-                          {getStatusBadge(instance.status)}
+            <div className="w-full">
+              <Table className="table-borderless">
+                <TableHeader>
+                  <TableRow className="border-none hover:bg-transparent">
+                    <TableHead className="text-foreground font-semibold">Instance ID</TableHead>
+                    <TableHead className="text-foreground font-semibold">Phone Number</TableHead>
+                    <TableHead className="text-foreground font-semibold">Status</TableHead>
+                    <TableHead className="text-foreground font-semibold">When Linked</TableHead>
+                    <TableHead className="text-foreground font-semibold text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {instances.map((instance) => (
+                    <TableRow key={instance.id} className="border-none hover:bg-muted/50">
+                      <TableCell className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
+                        {instance.instanceId}
+                      </TableCell>
+                      <TableCell className="text-foreground">
+                        <div className="flex items-center space-x-2">
+                          {getStatusIcon(instance.status)}
+                          <span className="font-medium">{instance.phoneNumber}</span>
                         </div>
-                        <div className="space-y-1 text-sm text-slate-600">
-                          <div className="flex items-center space-x-4">
-                            <span>Instance ID: <span className="font-mono bg-slate-100 px-2 py-1 rounded text-xs">{instance.instanceId}</span></span>
-                            {instance.lastConnected && (
-                              <span>Last connected: {formatDate(instance.lastConnected)}</span>
-                            )}
-                          </div>
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(instance.status)}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {instance.lastConnected ? formatDate(instance.lastConnected) : 'Not connected'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end space-x-2">
+                          {instance.status !== 'connected' && instance.canReconnect && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => generateQRMutation.mutate(instance.instanceId)}
+                              disabled={isGeneratingQR}
+                            >
+                              <QrCode className="w-4 h-4 mr-2" />
+                              Generate QR
+                            </Button>
+                          )}
+                          
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => console.log('Manage instance settings:', instance.id)}
+                          >
+                            <Settings className="w-4 h-4 mr-2" />
+                            Settings
+                          </Button>
+
+                          {instance.status === 'connected' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => disconnectInstanceMutation.mutate(instance.id)}
+                              disabled={disconnectInstanceMutation.isPending}
+                            >
+                              <XCircle className="w-4 h-4 mr-2" />
+                              Disconnect
+                            </Button>
+                          )}
+
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => {
+                              if (confirm('Are you sure you want to delete this instance?')) {
+                                deleteInstanceMutation.mutate(instance.id);
+                              }
+                            }}
+                            disabled={deleteInstanceMutation.isPending}
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            Delete
+                          </Button>
                         </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center space-x-2">
-                      {instance.status !== 'connected' && instance.canReconnect && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => generateQRMutation.mutate(instance.instanceId)}
-                          disabled={isGeneratingQR}
-                        >
-                          <QrCode className="w-4 h-4 mr-2" />
-                          Generate QR
-                        </Button>
-                      )}
-                      
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => console.log('Manage instance settings:', instance.id)}
-                      >
-                        <Settings className="w-4 h-4 mr-2" />
-                        Settings
-                      </Button>
-
-                      {instance.status === 'connected' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => disconnectInstanceMutation.mutate(instance.id)}
-                          disabled={disconnectInstanceMutation.isPending}
-                        >
-                          <XCircle className="w-4 h-4 mr-2" />
-                          Disconnect
-                        </Button>
-                      )}
-
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-red-600 hover:text-red-700"
-                        onClick={() => {
-                          if (confirm('Are you sure you want to delete this instance?')) {
-                            deleteInstanceMutation.mutate(instance.id);
-                          }
-                        }}
-                        disabled={deleteInstanceMutation.isPending}
-                      >
-                        <Trash2 className="w-4 h-4 mr-2" />
-                        Delete
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Additional Instance Info */}
-                  {instance.status === 'connected' && (
-                    <div className="mt-4 pt-4 border-t border-slate-100">
-                      <div className="flex items-center space-x-6 text-sm">
-                        <div className="flex items-center space-x-2 text-green-600">
-                          <Activity className="w-4 h-4" />
-                          <span>Active</span>
-                        </div>
-                        <div className="flex items-center space-x-2 text-slate-600">
-                          <Info className="w-4 h-4" />
-                          <span>Ready to send messages</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {instance.status === 'disconnected' && instance.canReconnect && (
-                    <div className="mt-4 pt-4 border-t border-slate-100">
-                      <div className="flex items-center space-x-2 p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                        <AlertTriangle className="w-4 h-4 text-orange-600 flex-shrink-0" />
-                        <div className="text-sm">
-                          <p className="font-medium text-orange-800">Instance Disconnected</p>
-                          <p className="text-orange-700">Generate a new QR code to reconnect this instance</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>
