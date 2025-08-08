@@ -145,8 +145,17 @@ class WhatsAppService {
 
   async sendMessage(userId: string, to: string, message: string): Promise<{ messageId: string; success: boolean }> {
     const session = this.sessions.get(userId);
+    console.log('Send message - session exists:', !!session);
+    console.log('Send message - socket exists:', !!session?.socket);
+    console.log('Send message - isConnected:', session?.isConnected);
     
     if (!session || !session.socket || !session.isConnected) {
+      // Update database status to reflect actual disconnection
+      const dbSession = await storage.getInstanceByUserId(userId);
+      if (dbSession && dbSession.isConnected) {
+        console.log('Updating database to reflect disconnected status');
+        await storage.updateInstance(dbSession._id, { isConnected: false });
+      }
       throw new Error('WhatsApp session not connected');
     }
 
@@ -166,7 +175,16 @@ class WhatsAppService {
       };
     } catch (error) {
       console.error('Error sending WhatsApp message:', error);
-      throw new Error('Failed to send WhatsApp message');
+      // If socket error, update database status
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes('Connection Closed')) {
+        const dbSession = await storage.getInstanceByUserId(userId);
+        if (dbSession) {
+          console.log('Socket connection closed, updating database status');
+          await storage.updateInstance(dbSession._id, { isConnected: false });
+        }
+      }
+      throw new Error('Failed to send WhatsApp message: ' + errorMessage);
     }
   }
 
@@ -178,8 +196,16 @@ class WhatsAppService {
     const dbSession = await storage.getInstanceByUserId(userId);
     const memorySession = this.sessions.get(userId);
 
+    // Check both database and actual socket connection
+    const isActuallyConnected = (
+      dbSession?.isConnected && 
+      memorySession && 
+      memorySession.socket && 
+      memorySession.isConnected
+    ) || false;
+
     return {
-      isConnected: dbSession?.isConnected || false,
+      isConnected: isActuallyConnected,
       phoneNumber: dbSession?.phoneNumber || null,
       qrCode: dbSession?.qrCode || null,
     };
