@@ -53,8 +53,8 @@ export function InstanceManagementPage() {
     mutationFn: async (instanceId: string) => {
       setIsGeneratingQR(true);
       // Generate real QR code from Baileys via API
-      const response = await apiRequest('/api/whatsapp/generate-qr', { method: 'POST' });
-      return response;
+      const response = await apiRequest('POST', '/api/whatsapp/generate-qr');
+      return response.json();
     },
     onSuccess: (data, instanceId) => {
       setQrCode(data.qrCode);
@@ -80,11 +80,7 @@ export function InstanceManagementPage() {
   const disconnectInstanceMutation = useMutation({
     mutationFn: async (instanceId: string) => {
       // Real API call to disconnect WhatsApp session
-      await apiRequest('/api/whatsapp/disconnect', { 
-        method: 'POST',
-        body: JSON.stringify({ instanceId }),
-        headers: { 'Content-Type': 'application/json' }
-      });
+      await apiRequest('POST', '/api/whatsapp/disconnect', { instanceId });
       return { success: true };
     },
     onSuccess: () => {
@@ -107,7 +103,7 @@ export function InstanceManagementPage() {
   const deleteInstanceMutation = useMutation({
     mutationFn: async (instanceId: string) => {
       // Real API call to delete instance
-      await apiRequest(`/api/whatsapp/instance/${instanceId}`, { method: 'DELETE' });
+      await apiRequest('DELETE', `/api/whatsapp/instance/${instanceId}`);
       return { success: true };
     },
     onSuccess: () => {
@@ -130,8 +126,8 @@ export function InstanceManagementPage() {
   const addInstanceMutation = useMutation({
     mutationFn: async () => {
       // Real API call to add new instance
-      const response = await apiRequest('/api/whatsapp/add-instance', { method: 'POST' });
-      return response;
+      const response = await apiRequest('POST', '/api/whatsapp/add-instance');
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
