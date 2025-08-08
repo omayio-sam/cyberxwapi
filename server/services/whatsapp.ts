@@ -1,4 +1,5 @@
-import makeWASocket, { 
+import { 
+  default as makeWASocket,
   DisconnectReason, 
   useMultiFileAuthState, 
   WASocket,
@@ -84,11 +85,11 @@ class WhatsAppService {
         } else if (connection === 'open') {
           console.log('WhatsApp connection opened for user:', userId);
           
-          const phoneNumber = socket.user?.id.split(':')[0] || undefined;
+          const phoneNumber = socket.user?.id.split(':')[0] || null;
           
           await storage.updateWhatsappSession(userId, {
             isConnected: true,
-            phoneNumber,
+            phoneNumber: phoneNumber || undefined,
             qrCode: undefined,
             qrExpiry: undefined,
           });
@@ -97,7 +98,7 @@ class WhatsAppService {
           const session = this.sessions.get(userId);
           if (session) {
             session.isConnected = true;
-            session.phoneNumber = phoneNumber;
+            session.phoneNumber = phoneNumber || null;
             session.qr = null;
           }
         }
