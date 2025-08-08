@@ -155,7 +155,7 @@ class WhatsAppService {
     
     // Immediately set database status to connected with phone number from credentials
     const phoneNumber = state.creds.me.id?.split(':')[0] || null;
-    const instance = await storage.getInstanceByUserId(userId);
+    let instance = await storage.getInstanceByUserId(userId);
     if (instance) {
       await storage.updateInstance(instance._id, {
         isConnected: true,
@@ -165,6 +165,24 @@ class WhatsAppService {
         status: 'active',
       });
       console.log(`Database status set to connected for user: ${userId}`);
+    } else {
+      // Create new instance for auto-restored connection
+      console.log('Creating new instance for auto-restored WhatsApp connection');
+      const newInstance = await storage.createInstance({
+        userId: userId,
+        instanceId: `whatsapp_${userId}`,
+      });
+      
+      // Update the newly created instance with connection status
+      if (newInstance) {
+        await storage.updateInstance(newInstance._id, {
+          isConnected: true,
+          phoneNumber: phoneNumber || undefined,
+          qrCode: undefined,
+          qrExpiry: undefined,
+          status: 'active',
+        });
+      }
     }
     
     const socket = makeWASocket({
@@ -207,8 +225,8 @@ class WhatsAppService {
         
         const phoneNumber = socket.user?.id.split(':')[0] || null;
         
-        // Update database with latest connection info
-        const instance = await storage.getInstanceByUserId(userId);
+        // Update database with latest connection info or create new instance
+        let instance = await storage.getInstanceByUserId(userId);
         if (instance) {
           await storage.updateInstance(instance._id, {
             isConnected: true,
@@ -217,6 +235,24 @@ class WhatsAppService {
             qrExpiry: undefined,
             status: 'active',
           });
+        } else {
+          // Create new instance for auto-restored connection
+          console.log('Creating new instance for auto-restored WhatsApp connection');
+          const newInstance = await storage.createInstance({
+            userId: userId,
+            instanceId: `whatsapp_${userId}`,
+          });
+          
+          // Update the newly created instance with connection status
+          if (newInstance) {
+            await storage.updateInstance(newInstance._id, {
+              isConnected: true,
+              phoneNumber: phoneNumber || undefined,
+              qrCode: undefined,
+              qrExpiry: undefined,
+              status: 'active',
+            });
+          }
         }
 
         // Update in-memory session with latest info
