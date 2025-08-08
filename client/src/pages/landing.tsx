@@ -11,8 +11,9 @@ export default function Landing() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const { user } = useAuth();
 
+  // Redirect to dashboard if user is logged in
   if (user) {
-    setLocation('/dashboard');
+    setTimeout(() => setLocation('/dashboard'), 0);
     return null;
   }
 

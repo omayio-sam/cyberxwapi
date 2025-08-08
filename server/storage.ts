@@ -1,153 +1,222 @@
+import mongoose from 'mongoose';
 import { 
-  users, apiKeys, whatsappSessions, messageHistory,
-  type User, type InsertUser, type ApiKey, type InsertApiKey,
-  type WhatsappSession, type InsertWhatsappSession,
-  type MessageHistory, type InsertMessageHistory
+  User, ApiKey, WhatsappSession, MessageHistory,
+  type UserType, type ApiKeyType, type WhatsappSessionType, type MessageHistoryType
 } from "@shared/schema";
-import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
-  getUser(id: string): Promise<User | undefined>;
-  getUserByEmail(email: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getUser(id: string): Promise<UserType | undefined>;
+  getUserByEmail(email: string): Promise<UserType | undefined>;
+  createUser(userData: { email: string; password: string }): Promise<UserType>;
 
   // API Key methods
-  getApiKeyByHash(keyHash: string): Promise<(ApiKey & { user: User }) | undefined>;
-  getApiKeysByUserId(userId: string): Promise<ApiKey[]>;
-  createApiKey(apiKey: InsertApiKey): Promise<ApiKey>;
-  updateApiKey(id: string, updates: Partial<ApiKey>): Promise<ApiKey | undefined>;
+  getApiKeyByHash(keyHash: string): Promise<(ApiKeyType & { user: UserType }) | undefined>;
+  getApiKeysByUserId(userId: string): Promise<ApiKeyType[]>;
+  createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string }): Promise<ApiKeyType>;
+  updateApiKey(id: string, updates: Partial<ApiKeyType>): Promise<ApiKeyType | undefined>;
   incrementApiKeyUsage(id: string): Promise<void>;
 
   // WhatsApp session methods
-  getWhatsappSessionByUserId(userId: string): Promise<WhatsappSession | undefined>;
-  createWhatsappSession(session: InsertWhatsappSession): Promise<WhatsappSession>;
-  updateWhatsappSession(userId: string, updates: Partial<WhatsappSession>): Promise<WhatsappSession | undefined>;
+  getWhatsappSessionByUserId(userId: string): Promise<WhatsappSessionType | undefined>;
+  createWhatsappSession(sessionData: { userId: string }): Promise<WhatsappSessionType>;
+  updateWhatsappSession(userId: string, updates: Partial<WhatsappSessionType>): Promise<WhatsappSessionType | undefined>;
 
   // Message history methods
-  createMessageHistory(message: InsertMessageHistory): Promise<MessageHistory>;
-  getMessageHistoryByUserId(userId: string, limit?: number): Promise<MessageHistory[]>;
+  createMessageHistory(messageData: {
+    userId: string;
+    apiKeyId: string;
+    recipient: string;
+    message: string;
+    status: string;
+  }): Promise<MessageHistoryType>;
+  getMessageHistoryByUserId(userId: string, limit?: number): Promise<MessageHistoryType[]>;
   updateMessageStatus(id: string, status: string, messageId?: string, errorMessage?: string): Promise<void>;
 }
 
-export class DatabaseStorage implements IStorage {
+export class MongoStorage implements IStorage {
   // User methods
-  async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user || undefined;
+  async getUser(id: string): Promise<UserType | undefined> {
+    try {
+      // Check if it's a valid ObjectId, if not try to find by the old UUID format
+      let user;
+      if (mongoose.Types.ObjectId.isValid(id)) {
+        user = await User.findById(id);
+      } else {
+        // For backward compatibility with UUID-style IDs
+        user = await User.findOne({ oldId: id });
+      }
+      if (!user) return undefined;
+      const userObj = user.toObject();
+      return {
+        ...userObj,
+        _id: userObj._id.toString(),
+      };
+    } catch (error) {
+      console.error('Error fetching user:', error);
+      return undefined;
+    }
   }
 
-  async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user || undefined;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(insertUser)
-      .returning();
-    return user;
-  }
-
-  // API Key methods
-  async getApiKeyByHash(keyHash: string): Promise<(ApiKey & { user: User }) | undefined> {
-    const [result] = await db
-      .select()
-      .from(apiKeys)
-      .innerJoin(users, eq(apiKeys.userId, users.id))
-      .where(and(eq(apiKeys.keyHash, keyHash), eq(apiKeys.isActive, true)));
-    
-    if (!result) return undefined;
-    
+  async getUserByEmail(email: string): Promise<UserType | undefined> {
+    const user = await User.findOne({ email });
+    if (!user) return undefined;
+    const userObj = user.toObject();
     return {
-      ...result.api_keys,
-      user: result.users,
+      ...userObj,
+      _id: userObj._id.toString(),
     };
   }
 
-  async getApiKeysByUserId(userId: string): Promise<ApiKey[]> {
-    return await db.select().from(apiKeys).where(eq(apiKeys.userId, userId));
+  async createUser(userData: { email: string; password: string }): Promise<UserType> {
+    const user = new User(userData);
+    await user.save();
+    const userObj = user.toObject();
+    return {
+      ...userObj,
+      _id: userObj._id.toString(),
+    };
   }
 
-  async createApiKey(insertApiKey: InsertApiKey): Promise<ApiKey> {
-    const [apiKey] = await db
-      .insert(apiKeys)
-      .values(insertApiKey)
-      .returning();
-    return apiKey;
+  // API Key methods
+  async getApiKeyByHash(keyHash: string): Promise<(ApiKeyType & { user: UserType }) | undefined> {
+    const apiKey = await ApiKey.findOne({ keyHash, isActive: true }).populate('userId');
+    if (!apiKey) return undefined;
+    
+    const apiKeyObj = apiKey.toObject();
+    const userObj = (apiKey.userId as any).toObject();
+    
+    return {
+      ...apiKeyObj,
+      _id: apiKeyObj._id.toString(),
+      userId: apiKeyObj.userId.toString(),
+      user: {
+        ...userObj,
+        _id: userObj._id.toString(),
+      },
+    };
   }
 
-  async updateApiKey(id: string, updates: Partial<ApiKey>): Promise<ApiKey | undefined> {
-    const [apiKey] = await db
-      .update(apiKeys)
-      .set(updates)
-      .where(eq(apiKeys.id, id))
-      .returning();
-    return apiKey || undefined;
+  async getApiKeysByUserId(userId: string): Promise<ApiKeyType[]> {
+    const apiKeys = await ApiKey.find({ userId });
+    return apiKeys.map(key => {
+      const keyObj = key.toObject();
+      return {
+        ...keyObj,
+        _id: keyObj._id.toString(),
+        userId: keyObj.userId.toString(),
+      };
+    });
+  }
+
+  async createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string }): Promise<ApiKeyType> {
+    const apiKey = new ApiKey(apiKeyData);
+    await apiKey.save();
+    const keyObj = apiKey.toObject();
+    return {
+      ...keyObj,
+      _id: keyObj._id.toString(),
+      userId: keyObj.userId.toString(),
+    };
+  }
+
+  async updateApiKey(id: string, updates: Partial<ApiKeyType>): Promise<ApiKeyType | undefined> {
+    const apiKey = await ApiKey.findByIdAndUpdate(id, updates, { new: true });
+    if (!apiKey) return undefined;
+    const keyObj = apiKey.toObject();
+    return {
+      ...keyObj,
+      _id: keyObj._id.toString(),
+      userId: keyObj.userId.toString(),
+    };
   }
 
   async incrementApiKeyUsage(id: string): Promise<void> {
-    await db
-      .update(apiKeys)
-      .set({ 
-        creditsUsed: sql`${apiKeys.creditsUsed} + 1`,
-        lastUsedAt: new Date(),
-      })
-      .where(eq(apiKeys.id, id));
+    await ApiKey.findByIdAndUpdate(id, {
+      $inc: { creditsUsed: 1 },
+      lastUsedAt: new Date(),
+    });
   }
 
   // WhatsApp session methods
-  async getWhatsappSessionByUserId(userId: string): Promise<WhatsappSession | undefined> {
-    const [session] = await db
-      .select()
-      .from(whatsappSessions)
-      .where(eq(whatsappSessions.userId, userId));
-    return session || undefined;
+  async getWhatsappSessionByUserId(userId: string): Promise<WhatsappSessionType | undefined> {
+    const session = await WhatsappSession.findOne({ userId });
+    if (!session) return undefined;
+    const sessionObj = session.toObject();
+    return {
+      ...sessionObj,
+      _id: sessionObj._id.toString(),
+      userId: sessionObj.userId.toString(),
+    };
   }
 
-  async createWhatsappSession(insertSession: InsertWhatsappSession): Promise<WhatsappSession> {
-    const [session] = await db
-      .insert(whatsappSessions)
-      .values(insertSession)
-      .returning();
-    return session;
+  async createWhatsappSession(sessionData: { userId: string }): Promise<WhatsappSessionType> {
+    const session = new WhatsappSession(sessionData);
+    await session.save();
+    const sessionObj = session.toObject();
+    return {
+      ...sessionObj,
+      _id: sessionObj._id.toString(),
+      userId: sessionObj.userId.toString(),
+    };
   }
 
-  async updateWhatsappSession(userId: string, updates: Partial<WhatsappSession>): Promise<WhatsappSession | undefined> {
-    const [session] = await db
-      .update(whatsappSessions)
-      .set({ ...updates, updatedAt: new Date() })
-      .where(eq(whatsappSessions.userId, userId))
-      .returning();
-    return session || undefined;
+  async updateWhatsappSession(userId: string, updates: Partial<WhatsappSessionType>): Promise<WhatsappSessionType | undefined> {
+    const session = await WhatsappSession.findOneAndUpdate(
+      { userId },
+      updates,
+      { new: true, upsert: true }
+    );
+    if (!session) return undefined;
+    const sessionObj = session.toObject();
+    return {
+      ...sessionObj,
+      _id: sessionObj._id.toString(),
+      userId: sessionObj.userId.toString(),
+    };
   }
 
   // Message history methods
-  async createMessageHistory(insertMessage: InsertMessageHistory): Promise<MessageHistory> {
-    const [message] = await db
-      .insert(messageHistory)
-      .values(insertMessage)
-      .returning();
-    return message;
+  async createMessageHistory(messageData: {
+    userId: string;
+    apiKeyId: string;
+    recipient: string;
+    message: string;
+    status: string;
+  }): Promise<MessageHistoryType> {
+    const message = new MessageHistory(messageData);
+    await message.save();
+    const msgObj = message.toObject();
+    return {
+      ...msgObj,
+      _id: msgObj._id.toString(),
+      userId: msgObj.userId.toString(),
+      apiKeyId: msgObj.apiKeyId.toString(),
+    };
   }
 
-  async getMessageHistoryByUserId(userId: string, limit: number = 10): Promise<MessageHistory[]> {
-    return await db
-      .select()
-      .from(messageHistory)
-      .where(eq(messageHistory.userId, userId))
-      .orderBy(desc(messageHistory.createdAt))
+  async getMessageHistoryByUserId(userId: string, limit: number = 10): Promise<MessageHistoryType[]> {
+    const messages = await MessageHistory.find({ userId })
+      .sort({ createdAt: -1 })
       .limit(limit);
+    return messages.map(msg => {
+      const msgObj = msg.toObject();
+      return {
+        ...msgObj,
+        _id: msgObj._id.toString(),
+        userId: msgObj.userId.toString(),
+        apiKeyId: msgObj.apiKeyId.toString(),
+      };
+    });
   }
 
   async updateMessageStatus(id: string, status: string, messageId?: string, errorMessage?: string): Promise<void> {
-    await db
-      .update(messageHistory)
-      .set({ status, messageId, errorMessage })
-      .where(eq(messageHistory.id, id));
+    await MessageHistory.findByIdAndUpdate(id, {
+      status,
+      ...(messageId && { messageId }),
+      ...(errorMessage && { errorMessage }),
+    });
   }
 }
 
-export const storage = new DatabaseStorage();
+export const storage = new MongoStorage();

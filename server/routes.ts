@@ -40,14 +40,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Generate API key for the user
       const { key, hash, prefix } = AuthService.generateApiKey();
       await storage.createApiKey({
-        userId: user.id,
+        userId: user._id,
         keyHash: hash,
         keyPrefix: prefix,
       });
 
       // Create WhatsApp session entry
       await storage.createWhatsappSession({
-        userId: user.id,
+        userId: user._id,
       });
 
       // Generate JWT tokens
@@ -70,7 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         user: {
-          id: user.id,
+          id: user._id,
           email: user.email,
         },
         apiKey: key, // Only send the actual key on registration
@@ -117,7 +117,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         user: {
-          id: user.id,
+          id: user._id,
           email: user.email,
         },
       });
@@ -177,7 +177,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({
-        id: user.id,
+        id: user._id,
         email: user.email,
       });
     } catch (error) {
@@ -232,7 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Return only safe information, not the actual keys
       const safeApiKeys = apiKeys.map(key => ({
-        id: key.id,
+        id: key._id,
         keyPrefix: key.keyPrefix,
         isActive: key.isActive,
         creditsUsed: key.creditsUsed,
@@ -255,7 +255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Deactivate old keys
       const oldKeys = await storage.getApiKeysByUserId(authReq.user.userId);
       for (const oldKey of oldKeys) {
-        await storage.updateApiKey(oldKey.id, { isActive: false });
+        await storage.updateApiKey(oldKey._id, { isActive: false });
       }
 
       // Generate new key
@@ -316,7 +316,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Update message status
           await storage.updateMessageStatus(
-            messageEntry.id,
+            messageEntry._id,
             'sent',
             result.messageId
           );
@@ -331,7 +331,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch (sendError) {
           // Update message status with error
           await storage.updateMessageStatus(
-            messageEntry.id,
+            messageEntry._id,
             'failed',
             undefined,
             sendError instanceof Error ? sendError.message : 'Unknown error'

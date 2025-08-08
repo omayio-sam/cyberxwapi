@@ -1,142 +1,126 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, boolean, integer, jsonb } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
-import { createInsertSchema } from "drizzle-zod";
-import { z } from "zod";
+import mongoose from 'mongoose';
+import { z } from 'zod';
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: text("email").notNull().unique(),
-  password: text("password").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+// User Schema
+const userSchema = new mongoose.Schema({
+  email: { type: String, required: true, unique: true },
+  password: { type: String, required: true },
+}, {
+  timestamps: true,
 });
 
-export const apiKeys = pgTable("api_keys", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  keyHash: text("key_hash").notNull(),
-  keyPrefix: text("key_prefix").notNull(), // First 8 chars for display
-  isActive: boolean("is_active").default(true).notNull(),
-  creditsUsed: integer("credits_used").default(0).notNull(),
-  creditsLimit: integer("credits_limit").default(1000).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  lastUsedAt: timestamp("last_used_at"),
+// API Key Schema
+const apiKeySchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  keyHash: { type: String, required: true },
+  keyPrefix: { type: String, required: true },
+  isActive: { type: Boolean, default: true },
+  creditsUsed: { type: Number, default: 0 },
+  creditsLimit: { type: Number, default: 1000 },
+  lastUsedAt: { type: Date },
+}, {
+  timestamps: true,
 });
 
-export const whatsappSessions = pgTable("whatsapp_sessions", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  phoneNumber: text("phone_number"),
-  isConnected: boolean("is_connected").default(false).notNull(),
-  sessionData: jsonb("session_data"), // Baileys session data
-  qrCode: text("qr_code"),
-  qrExpiry: timestamp("qr_expiry"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+// WhatsApp Session Schema
+const whatsappSessionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  phoneNumber: { type: String },
+  isConnected: { type: Boolean, default: false },
+  sessionData: { type: mongoose.Schema.Types.Mixed },
+  qrCode: { type: String },
+  qrExpiry: { type: Date },
+}, {
+  timestamps: true,
 });
 
-export const messageHistory = pgTable("message_history", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  apiKeyId: varchar("api_key_id").references(() => apiKeys.id, { onDelete: "cascade" }).notNull(),
-  recipient: text("recipient").notNull(),
-  message: text("message").notNull(),
-  status: text("status").notNull(), // 'sent', 'delivered', 'failed'
-  messageId: text("message_id"),
-  errorMessage: text("error_message"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+// Message History Schema
+const messageHistorySchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  apiKeyId: { type: mongoose.Schema.Types.ObjectId, ref: 'ApiKey', required: true },
+  recipient: { type: String, required: true },
+  message: { type: String, required: true },
+  status: { type: String, required: true }, // 'sent', 'delivered', 'failed', 'pending'
+  messageId: { type: String },
+  errorMessage: { type: String },
+}, {
+  timestamps: true,
 });
 
-// Relations
-export const usersRelations = relations(users, ({ many }) => ({
-  apiKeys: many(apiKeys),
-  whatsappSession: many(whatsappSessions),
-  messageHistory: many(messageHistory),
-}));
-
-export const apiKeysRelations = relations(apiKeys, ({ one, many }) => ({
-  user: one(users, {
-    fields: [apiKeys.userId],
-    references: [users.id],
-  }),
-  messageHistory: many(messageHistory),
-}));
-
-export const whatsappSessionsRelations = relations(whatsappSessions, ({ one }) => ({
-  user: one(users, {
-    fields: [whatsappSessions.userId],
-    references: [users.id],
-  }),
-}));
-
-export const messageHistoryRelations = relations(messageHistory, ({ one }) => ({
-  user: one(users, {
-    fields: [messageHistory.userId],
-    references: [users.id],
-  }),
-  apiKey: one(apiKeys, {
-    fields: [messageHistory.apiKeyId],
-    references: [apiKeys.id],
-  }),
-}));
-
-// Schemas
-export const insertUserSchema = createInsertSchema(users).pick({
-  email: true,
-  password: true,
-});
-
-export const insertApiKeySchema = createInsertSchema(apiKeys).omit({
-  id: true,
-  createdAt: true,
-  lastUsedAt: true,
-});
-
-export const insertWhatsappSessionSchema = createInsertSchema(whatsappSessions).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export const insertMessageHistorySchema = createInsertSchema(messageHistory).omit({
-  id: true,
-  createdAt: true,
-});
+// Models
+export const User = mongoose.model('User', userSchema);
+export const ApiKey = mongoose.model('ApiKey', apiKeySchema);
+export const WhatsappSession = mongoose.model('WhatsappSession', whatsappSessionSchema);
+export const MessageHistory = mongoose.model('MessageHistory', messageHistorySchema);
 
 // Types
-export type User = typeof users.$inferSelect;
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type ApiKey = typeof apiKeys.$inferSelect;
-export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
-export type WhatsappSession = typeof whatsappSessions.$inferSelect;
-export type InsertWhatsappSession = z.infer<typeof insertWhatsappSessionSchema>;
-export type MessageHistory = typeof messageHistory.$inferSelect;
-export type InsertMessageHistory = z.infer<typeof insertMessageHistorySchema>;
+export type UserType = {
+  _id: string;
+  email: string;
+  password: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
-// Login schema
+export type ApiKeyType = {
+  _id: string;
+  userId: string;
+  keyHash: string;
+  keyPrefix: string;
+  isActive: boolean;
+  creditsUsed: number;
+  creditsLimit: number;
+  lastUsedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type WhatsappSessionType = {
+  _id: string;
+  userId: string;
+  phoneNumber?: string;
+  isConnected: boolean;
+  sessionData?: any;
+  qrCode?: string;
+  qrExpiry?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type MessageHistoryType = {
+  _id: string;
+  userId: string;
+  apiKeyId: string;
+  recipient: string;
+  message: string;
+  status: string;
+  messageId?: string;
+  errorMessage?: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+// Validation schemas
 export const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(1, "Password is required"),
 });
 
-export type LoginRequest = z.infer<typeof loginSchema>;
-
-// Register schema
-export const registerSchema = insertUserSchema.extend({
+export const registerSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
   confirmPassword: z.string(),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
 });
 
-export type RegisterRequest = z.infer<typeof registerSchema>;
-
-// Send message schema
 export const sendMessageSchema = z.object({
   apiKey: z.string().min(1, "API key is required"),
   to: z.string().min(1, "Recipient is required"),
   message: z.string().min(1, "Message is required"),
 });
 
+export type LoginRequest = z.infer<typeof loginSchema>;
+export type RegisterRequest = z.infer<typeof registerSchema>;
 export type SendMessageRequest = z.infer<typeof sendMessageSchema>;

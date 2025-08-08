@@ -76,21 +76,21 @@ class WhatsAppService {
             console.log('Connection closed, user logged out');
             await storage.updateWhatsappSession(userId, {
               isConnected: false,
-              phoneNumber: null,
-              sessionData: null,
+              phoneNumber: undefined,
+              sessionData: undefined,
             });
             this.sessions.delete(userId);
           }
         } else if (connection === 'open') {
           console.log('WhatsApp connection opened for user:', userId);
           
-          const phoneNumber = socket.user?.id.split(':')[0] || null;
+          const phoneNumber = socket.user?.id.split(':')[0] || undefined;
           
           await storage.updateWhatsappSession(userId, {
             isConnected: true,
             phoneNumber,
-            qrCode: null,
-            qrExpiry: null,
+            qrCode: undefined,
+            qrExpiry: undefined,
           });
 
           // Update in-memory session
@@ -172,9 +172,9 @@ class WhatsAppService {
     
     await storage.updateWhatsappSession(userId, {
       isConnected: false,
-      phoneNumber: null,
-      sessionData: null,
-      qrCode: null,
+      phoneNumber: undefined,
+      sessionData: undefined,
+      qrCode: undefined,
     });
   }
 }

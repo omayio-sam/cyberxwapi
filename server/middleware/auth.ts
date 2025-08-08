@@ -10,8 +10,13 @@ export interface AuthenticatedRequest extends Request {
 }
 
 export function authenticateToken(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+  // Try to get token from cookies first, then from authorization header
+  let token = (req as any).cookies?.accessToken;
+  
+  if (!token) {
+    const authHeader = req.headers['authorization'];
+    token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+  }
 
   if (!token) {
     return res.status(401).json({ message: 'Access token required' });
@@ -56,12 +61,12 @@ export async function authenticateApiKey(req: Request, res: Response, next: Next
     }
 
     (req as AuthenticatedRequest).user = {
-      userId: apiKeyData.user.id,
+      userId: apiKeyData.user._id,
       email: apiKeyData.user.email,
     };
 
     // Store API key ID for usage tracking
-    (req as any).apiKeyId = apiKeyData.id;
+    (req as any).apiKeyId = apiKeyData._id;
 
     next();
   } catch (error) {

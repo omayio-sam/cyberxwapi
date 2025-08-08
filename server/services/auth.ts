@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { type User } from '@shared/schema';
+import { type UserType } from '@shared/schema';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'your-super-secret-refresh-key-change-in-production';
@@ -26,9 +26,9 @@ export class AuthService {
     return bcrypt.compare(password, hash);
   }
 
-  static generateTokens(user: User): TokenPair {
+  static generateTokens(user: UserType): TokenPair {
     const payload: JWTPayload = {
-      userId: user.id,
+      userId: user._id,
       email: user.email,
     };
 
