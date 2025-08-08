@@ -211,14 +211,14 @@ export class SaaSStorage implements IStorage {
       }
 
       // Create new permanent API key if none exists
-      const crypto = require('crypto');
-      const bcrypt = require('bcryptjs');
+      const crypto = await import('crypto');
+      const bcrypt = await import('bcryptjs');
       
       // Generate API key directly here
-      const apiKeyValue = crypto.randomBytes(32).toString('hex');
-      const prefix = `cyber-x_${crypto.randomBytes(4).toString('hex')}`;
+      const apiKeyValue = crypto.default.randomBytes(32).toString('hex');
+      const prefix = `cyber-x_${crypto.default.randomBytes(4).toString('hex')}`;
       const key = `${prefix}_${apiKeyValue}`;
-      const hash = await bcrypt.hash(key, 12);
+      const hash = await bcrypt.default.hash(key, 12);
       const newApiKey = await this.createApiKey({
         userId,
         keyHash: hash,
