@@ -236,8 +236,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Check if subscription has expired
-      if (subscription.endDate && new Date() > new Date(subscription.endDate)) {
+      // Check if subscription has expired (but allow active and trial statuses)
+      if (subscription.status === 'expired') {
         return res.status(403).json({ 
           message: 'Your subscription has expired. Please renew your plan.',
           requiresPayment: true 
@@ -256,6 +256,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // For paid subscriptions, check end date
+      if (subscription.status === 'active' && subscription.endDate && new Date() > new Date(subscription.endDate)) {
+        await storage.updateSubscription(subscription._id, { status: 'expired' });
+        return res.status(403).json({ 
+          message: 'Your subscription has expired. Please renew your plan.',
+          requiresPayment: true 
+        });
+      }
+      
       req.subscription = subscription;
       next();
     } catch (error) {
@@ -270,22 +279,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const subscription = (req as any).subscription;
     
     try {
-      // Check instance limits for trial users
-      if (subscription.status === 'trial') {
-        const instanceCount = await storage.getInstanceCountByUserId(authReq.user.userId);
-        if (instanceCount >= 1) {
-          return res.status(400).json({ 
-            message: 'Free trial users are limited to one WhatsApp instance. Upgrade to a paid plan for multiple instances.',
-            limitReached: true 
-          });
-        }
-      }
-
       const qrCode = await whatsappService.initializeSession(authReq.user.userId);
       res.json({ qrCode });
     } catch (error) {
       console.error('QR generation error:', error);
       res.status(500).json({ message: 'Failed to generate QR code' });
+    }
+  });
+
+  // Get instances for authenticated user
+  app.get('/api/whatsapp/instances', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const subscription = (req as any).subscription;
+    
+    try {
+      const instances = await storage.getInstancesByUserId(authReq.user.userId);
+      const instancesWithStatus = await Promise.all(
+        instances.map(async (instance) => {
+          const statusInfo = await whatsappService.getSessionStatus(authReq.user.userId);
+          return {
+            id: instance._id,
+            instanceId: instance.instanceId,
+            phoneNumber: statusInfo.phoneNumber || 'Not connected',
+            status: statusInfo.isConnected ? 'connected' : 'disconnected',
+            lastConnected: statusInfo.isConnected ? new Date().toISOString() : undefined,
+            canReconnect: !statusInfo.isConnected
+          };
+        })
+      );
+      
+      res.json({ 
+        instances: instancesWithStatus,
+        maxInstances: subscription.plan?.instances || 1,
+        canAddMore: instancesWithStatus.length < (subscription.plan?.instances || 1)
+      });
+    } catch (error) {
+      console.error('Instances fetch error:', error);
+      res.status(500).json({ message: 'Failed to fetch instances' });
+    }
+  });
+
+  // Add new instance (with limits)
+  app.post('/api/whatsapp/add-instance', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const subscription = (req as any).subscription;
+    
+    try {
+      const instanceCount = await storage.getInstanceCountByUserId(authReq.user.userId);
+      const maxInstances = subscription.plan?.instances || 1;
+      
+      if (instanceCount >= maxInstances) {
+        return res.status(400).json({ 
+          message: subscription.status === 'trial' 
+            ? 'Free trial users are limited to one WhatsApp instance. Upgrade to a paid plan for multiple instances.'
+            : `You have reached the maximum number of instances (${maxInstances}) for your plan.`,
+          limitReached: true,
+          requiresUpgrade: subscription.status === 'trial'
+        });
+      }
+
+      const instanceId = `instance_${authReq.user.userId}_${Date.now()}`;
+      const instance = await storage.createInstance({ 
+        userId: authReq.user.userId, 
+        instanceId
+      });
+
+      res.json({ 
+        success: true, 
+        instance: {
+          id: instance._id,
+          instanceId: instance.instanceId,
+          status: 'disconnected',
+          canReconnect: true
+        }
+      });
+    } catch (error) {
+      console.error('Add instance error:', error);
+      res.status(500).json({ message: 'Failed to add instance' });
     }
   });
 
@@ -303,13 +373,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/whatsapp/disconnect', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
+    const { instanceId } = req.body;
     
     try {
+      if (!instanceId) {
+        return res.status(400).json({ message: 'Instance ID is required' });
+      }
+
+      // Disconnect from WhatsApp
       await whatsappService.disconnectSession(authReq.user.userId);
-      res.json({ message: 'WhatsApp session disconnected' });
+      
+      // Remove the instance completely from database
+      await storage.deleteInstance(instanceId);
+      
+      res.json({ message: 'WhatsApp session disconnected and instance removed' });
     } catch (error) {
       console.error('Disconnect error:', error);
       res.status(500).json({ message: 'Failed to disconnect WhatsApp session' });
+    }
+  });
+
+  // Delete instance completely
+  app.delete('/api/whatsapp/instance/:instanceId', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { instanceId } = req.params;
+    
+    try {
+      // First disconnect if connected
+      try {
+        await whatsappService.disconnectSession(authReq.user.userId);
+      } catch (disconnectError) {
+        console.log('Instance was not connected or already disconnected:', disconnectError);
+      }
+      
+      // Remove the instance completely from database
+      await storage.deleteInstance(instanceId);
+      
+      res.json({ message: 'Instance deleted successfully' });
+    } catch (error) {
+      console.error('Delete instance error:', error);
+      res.status(500).json({ message: 'Failed to delete instance' });
     }
   });
 

@@ -41,37 +41,20 @@ export function InstanceManagementPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Mock instances data
-  const mockInstances: WhatsAppInstance[] = [
-    {
-      id: '1',
-      instanceId: '#A7B2C9',
-      phoneNumber: '+254712345678',
-      status: 'connected',
-      lastConnected: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-      canReconnect: true
-    },
-    {
-      id: '2',
-      instanceId: '#X9Y4Z1',
-      phoneNumber: '+254798765432',
-      status: 'disconnected',
-      lastConnected: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-      canReconnect: true
-    }
-  ];
-
-  const { data: instances = mockInstances, isLoading } = useQuery<WhatsAppInstance[]>({
+  const { data: instanceData, isLoading } = useQuery<{instances: WhatsAppInstance[], maxInstances: number, canAddMore: boolean}>({
     queryKey: ['/api/whatsapp/instances'],
-    initialData: mockInstances,
   });
+
+  const instances = instanceData?.instances || [];
+  const maxInstances = instanceData?.maxInstances || 1;
+  const canAddMore = instanceData?.canAddMore || false;
 
   const generateQRMutation = useMutation({
     mutationFn: async (instanceId: string) => {
       setIsGeneratingQR(true);
-      // Mock QR generation - in real app, this would call the API
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      return { qrCode: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' };
+      // Generate real QR code from Baileys via API
+      const response = await apiRequest('/api/whatsapp/generate-qr', { method: 'POST' });
+      return response;
     },
     onSuccess: (data, instanceId) => {
       setQrCode(data.qrCode);
@@ -81,12 +64,14 @@ export function InstanceManagementPage() {
         title: "QR Code Generated",
         description: "Scan the QR code with your WhatsApp to connect.",
       });
+      // Refresh instances after generating QR
+      queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
     },
-    onError: () => {
+    onError: (error: any) => {
       setIsGeneratingQR(false);
       toast({
         title: "Error",
-        description: "Failed to generate QR code. Please try again.",
+        description: error.message || "Failed to generate QR code. Please try again.",
         variant: "destructive",
       });
     },
@@ -94,21 +79,26 @@ export function InstanceManagementPage() {
 
   const disconnectInstanceMutation = useMutation({
     mutationFn: async (instanceId: string) => {
-      // Mock disconnect - in real app, this would call the API
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Real API call to disconnect WhatsApp session
+      await apiRequest('/api/whatsapp/disconnect', { 
+        method: 'POST',
+        body: JSON.stringify({ instanceId }),
+        headers: { 'Content-Type': 'application/json' }
+      });
       return { success: true };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
+      setQrCode(null); // Clear QR code if showing
       toast({
         title: "Instance Disconnected",
-        description: "WhatsApp instance has been disconnected successfully.",
+        description: "WhatsApp instance has been disconnected and removed.",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to disconnect instance. Please try again.",
+        description: error.message || "Failed to disconnect instance. Please try again.",
         variant: "destructive",
       });
     },
@@ -116,21 +106,44 @@ export function InstanceManagementPage() {
 
   const deleteInstanceMutation = useMutation({
     mutationFn: async (instanceId: string) => {
-      // Mock delete - in real app, this would call the API
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Real API call to delete instance
+      await apiRequest(`/api/whatsapp/instance/${instanceId}`, { method: 'DELETE' });
       return { success: true };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
+      setQrCode(null); // Clear QR code if showing
       toast({
         title: "Instance Deleted",
         description: "WhatsApp instance has been deleted successfully.",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to delete instance. Please try again.",
+        description: error.message || "Failed to delete instance. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const addInstanceMutation = useMutation({
+    mutationFn: async () => {
+      // Real API call to add new instance
+      const response = await apiRequest('/api/whatsapp/add-instance', { method: 'POST' });
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
+      toast({
+        title: "Instance Added",
+        description: "New WhatsApp instance has been created successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: error.requiresUpgrade ? "Upgrade Required" : "Error",
+        description: error.message || "Failed to add instance. Please try again.",
         variant: "destructive",
       });
     },
@@ -226,9 +239,13 @@ export function InstanceManagementPage() {
               <Smartphone className="w-5 h-5" />
               <span>WhatsApp Instances</span>
             </div>
-            <Button size="sm">
+            <Button 
+              size="sm" 
+              onClick={() => addInstanceMutation.mutate()}
+              disabled={!canAddMore || addInstanceMutation.isPending}
+            >
               <Plus className="w-4 h-4 mr-2" />
-              Add Instance
+              {addInstanceMutation.isPending ? 'Adding...' : 'Add Instance'}
             </Button>
           </CardTitle>
         </CardHeader>
@@ -246,7 +263,7 @@ export function InstanceManagementPage() {
               <p className="text-slate-600 mb-4">
                 Create your first WhatsApp instance to start sending messages
               </p>
-              <Button>
+              <Button onClick={() => addInstanceMutation.mutate()}>
                 <Plus className="w-4 h-4 mr-2" />
                 Create Instance
               </Button>

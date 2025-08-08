@@ -25,6 +25,7 @@ export interface IStorage {
   getInstanceById(instanceId: string): Promise<InstanceType | undefined>;
   createInstance(instanceData: { userId: string; instanceId: string }): Promise<InstanceType>;
   updateInstance(instanceId: string, updates: Partial<InstanceType>): Promise<InstanceType | undefined>;
+  deleteInstance(instanceId: string): Promise<void>;
   
   // Subscription methods
   getSubscriptionByUserId(userId: string): Promise<SubscriptionType | undefined>;
@@ -241,6 +242,15 @@ export class SaaSStorage implements IStorage {
     } catch (error) {
       console.error('Error updating instance:', error);
       return undefined;
+    }
+  }
+
+  async deleteInstance(instanceId: string): Promise<void> {
+    try {
+      await Instance.findByIdAndDelete(instanceId);
+    } catch (error) {
+      console.error('Error deleting instance:', error);
+      throw error;
     }
   }
 
