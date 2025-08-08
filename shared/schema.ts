@@ -168,6 +168,7 @@ export type ApiKeyType = {
   userId: string;
   keyHash: string;
   keyPrefix: string;
+  keyValue?: string; // Store the actual key value for permanent keys
   isActive: boolean;
   creditsUsed: number;
   creditsLimit: number;
