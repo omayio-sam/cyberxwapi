@@ -34,6 +34,7 @@ interface DashboardTopNavProps {
   onLogout: () => void;
   onGoBack?: () => void;
   onMobileMenuToggle?: () => void;
+  onUpgrade?: () => void;
   isMobileMenuOpen?: boolean;
 }
 
@@ -43,6 +44,7 @@ export function DashboardTopNav({
   onLogout, 
   onGoBack, 
   onMobileMenuToggle, 
+  onUpgrade,
   isMobileMenuOpen 
 }: DashboardTopNavProps) {
   

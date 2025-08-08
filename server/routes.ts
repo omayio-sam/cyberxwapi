@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { AuthService } from "./services/auth";
 import { whatsappService } from "./services/whatsapp";
 import { darajaService } from "./services/daraja";
+import { subscriptionService } from "./services/subscriptionService";
 import { authenticateToken, authenticateApiKey, AuthenticatedRequest } from "./middleware/auth";
 import { generalRateLimit, authRateLimit, apiRateLimit } from "./middleware/rateLimit";
 import { 
@@ -788,62 +789,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Payment routes
+  // Subscription and payment routes
+  app.get('/api/subscription/plans', async (req, res) => {
+    try {
+      const plans = subscriptionService.getAvailablePlans();
+      res.json({ plans });
+    } catch (error) {
+      console.error('Failed to get subscription plans:', error);
+      res.status(500).json({ message: 'Failed to get subscription plans' });
+    }
+  });
+
+  app.get('/api/subscription/current', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      const subscription = await subscriptionService.getUserSubscription(authReq.user.userId);
+      if (!subscription) {
+        return res.json({ subscription: null });
+      }
+
+      const remainingDays = subscriptionService.getRemainingDays(subscription);
+      const instanceLimits = await subscriptionService.canAddInstance(authReq.user.userId);
+
+      res.json({
+        subscription: {
+          ...subscription.toObject(),
+          remainingDays,
+          instanceLimits
+        }
+      });
+    } catch (error) {
+      console.error('Failed to get current subscription:', error);
+      res.status(500).json({ message: 'Failed to get subscription details' });
+    }
+  });
+
   app.post('/api/payments/initiate-mpesa', authenticateToken, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
-      const validatedData = mpesaPaymentSchema.parse(req.body) as MpesaPaymentRequest;
+      const { phoneNumber, planName } = req.body;
 
-      // Check if phone number has already used free trial
-      const hasUsedTrial = await storage.checkFreeTrialUsed(validatedData.phoneNumber);
-      
-      // Create payment record
-      const payment = await storage.createPayment({
-        userId: authReq.user.userId,
-        amount: validatedData.amount,
-        phoneNumber: validatedData.phoneNumber,
-        paymentMethod: 'mpesa',
-        status: 'pending',
-        metadata: {
-          planName: validatedData.planName,
-          hasUsedTrial
-        }
-      });
+      if (!phoneNumber || !planName) {
+        return res.status(400).json({ message: 'Phone number and plan name are required' });
+      }
 
-      // Initiate STK push
-      const callbackUrl = `${req.protocol}://${req.get('host')}/api/payments/mpesa-callback`;
-      const stkResult = await darajaService.initiateSTKPush({
-        phoneNumber: validatedData.phoneNumber,
-        amount: validatedData.amount,
-        accountReference: payment._id,
-        transactionDesc: `Payment for ${validatedData.planName} plan`,
-        callbackUrl
-      });
-
-      // Update payment with transaction details
-      await storage.updatePayment(payment._id, {
-        transactionId: stkResult.CheckoutRequestID,
-        metadata: {
-          ...payment.metadata,
-          merchantRequestID: stkResult.MerchantRequestID,
-          checkoutRequestID: stkResult.CheckoutRequestID
-        }
-      });
+      const result = await subscriptionService.initiatePayment(
+        authReq.user.userId,
+        planName.toLowerCase(),
+        phoneNumber
+      );
 
       res.json({
         success: true,
-        checkoutRequestID: stkResult.CheckoutRequestID,
-        message: 'STK push initiated successfully'
+        checkoutRequestID: result.checkoutRequestId,
+        merchantRequestID: result.merchantRequestId,
+        message: 'STK push initiated successfully. Check your phone for the payment prompt.'
       });
 
     } catch (error) {
       console.error('M-Pesa initiation error:', error);
-      if (error instanceof Error) {
-        res.status(400).json({ message: error.message });
-      } else {
-        res.status(500).json({ message: 'Failed to initiate M-Pesa payment' });
-      }
+      res.status(400).json({ 
+        message: error instanceof Error ? error.message : 'Failed to initiate M-Pesa payment' 
+      });
     }
   });
 
@@ -851,157 +860,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const { checkoutRequestID } = req.params;
     
     try {
-      const payment = await storage.getPaymentByTransactionId(checkoutRequestID);
-      if (!payment) {
-        return res.status(404).json({ 
-          status: 'not_found', 
-          message: 'Payment not found' 
-        });
-      }
-
-      // If payment is already completed, return status
-      if (payment.status === 'success' || payment.status === 'failed') {
-        return res.json({
-          status: payment.status,
-          message: payment.status === 'success' ? 'Payment completed' : payment.failureReason
-        });
-      }
-
-      // Query M-Pesa API for current status
-      try {
-        const stkResult = await darajaService.querySTKStatus({ checkoutRequestID });
-        
-        let status = 'pending';
-        let message = 'Payment is still pending';
-        
-        if (stkResult.ResultCode === '0') {
-          status = 'success';
-          message = 'Payment completed successfully';
-          
-          // Update payment status
-          await storage.updatePayment(payment._id, {
-            status: 'success',
-            mpesaReceiptNumber: stkResult.ResultDesc || ''
-          });
-          
-        } else if (stkResult.ResultCode && stkResult.ResultCode !== '0') {
-          status = 'failed';
-          message = stkResult.ResultDesc || 'Payment failed';
-          
-          // Update payment status
-          await storage.updatePayment(payment._id, {
-            status: 'failed',
-            failureReason: message
-          });
-        }
-
-        res.json({ status, message });
-        
-      } catch (stkError) {
-        // STK query failed, but payment record exists
-        res.json({
-          status: 'pending',
-          message: 'Payment is being processed'
-        });
-      }
+      const result = await subscriptionService.checkPaymentStatus(checkoutRequestID);
+      
+      res.json({
+        status: result.payment.status,
+        message: result.payment.status === 'success' 
+          ? 'Payment completed successfully' 
+          : result.payment.status === 'failed'
+          ? result.payment.failureReason || 'Payment failed'
+          : 'Payment is still pending',
+        mpesaDetails: result.mpesaStatus
+      });
 
     } catch (error) {
       console.error('Payment status check error:', error);
-      res.status(500).json({ 
-        status: 'error', 
-        message: 'Failed to check payment status' 
+      res.status(404).json({ 
+        status: 'not_found', 
+        message: 'Payment not found or status unavailable' 
       });
     }
   });
 
   // M-Pesa callback endpoint
-  app.post('/api/payments/mpesa-callback', async (req, res) => {
+  app.post('/api/payments/mpesa/callback', async (req, res) => {
     try {
       console.log('M-Pesa callback received:', JSON.stringify(req.body, null, 2));
       
-      const { stkCallback } = req.body;
-      if (!stkCallback) {
-        return res.status(400).json({ message: 'Invalid callback format' });
-      }
-
-      const checkoutRequestID = stkCallback.CheckoutRequestID;
-      const resultCode = stkCallback.ResultCode;
-      const resultDesc = stkCallback.ResultDesc;
-
-      // Find payment by transaction ID
-      const payment = await storage.getPaymentByTransactionId(checkoutRequestID);
-      if (!payment) {
-        console.log('Payment not found for CheckoutRequestID:', checkoutRequestID);
-        return res.status(404).json({ message: 'Payment not found' });
-      }
-
-      if (resultCode === 0) {
-        // Payment successful
-        const callbackMetadata = stkCallback.CallbackMetadata;
-        const mpesaReceiptNumber = callbackMetadata?.Item?.find(
-          (item: any) => item.Name === 'MpesaReceiptNumber'
-        )?.Value || '';
-
-        // Update payment status
-        await storage.updatePayment(payment._id, {
-          status: 'success',
-          mpesaReceiptNumber
-        });
-
-        // Create/update subscription
-        const planDetails = getPlanDetails(payment.metadata?.planName || '');
-        if (planDetails) {
-          const subscription = await storage.createSubscription({
-            userId: payment.userId,
-            plan: planDetails,
-            status: 'active',
-            startDate: new Date(),
-            endDate: new Date(Date.now() + planDetails.duration * 24 * 60 * 60 * 1000),
-            paymentId: payment._id
-          });
-
-          // Auto-create an instance and API key for the new subscriber
-          // For trial users, only create one instance. For paid users, respect their plan limit.
-          const existingInstanceCount = await storage.getInstanceCountByUserId(payment.userId);
-          const maxInstances = planDetails.instances;
-          
-          if (existingInstanceCount < maxInstances) {
-            const instanceId = `instance_${payment.userId}_${Date.now()}`;
-            await storage.createInstance({ 
-              userId: payment.userId, 
-              instanceId
-            });
-          }
-          
-          // Generate API key for the user
-          const { key, hash, prefix } = AuthService.generateApiKey();
-          await storage.createApiKey({
-            userId: payment.userId,
-            keyHash: hash,
-            keyPrefix: prefix,
-          });
-
-          console.log('Subscription created with instance and API key:', subscription._id);
-        }
-
-        // Record free trial usage if applicable
-        if (!payment.metadata?.hasUsedTrial) {
-          await storage.recordFreeTrialUsage(payment.phoneNumber, payment.userId);
-        }
-
-      } else {
-        // Payment failed
-        await storage.updatePayment(payment._id, {
-          status: 'failed',
-          failureReason: resultDesc || 'Payment failed'
-        });
-      }
-
-      res.status(200).json({ message: 'Callback processed successfully' });
+      await subscriptionService.processPaymentCallback(req.body);
       
+      // Always respond with success to M-Pesa
+      res.json({ 
+        ResultCode: 0, 
+        ResultDesc: 'Success' 
+      });
+
     } catch (error) {
       console.error('M-Pesa callback processing error:', error);
-      res.status(500).json({ message: 'Failed to process callback' });
+      
+      // Still respond with success to avoid retries
+      res.json({ 
+        ResultCode: 0, 
+        ResultDesc: 'Success' 
+      });
     }
   });
 

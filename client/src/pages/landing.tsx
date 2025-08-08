@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
-import { Phone, Smartphone, Shield, Zap, Check, Copy } from 'lucide-react';
+import { Phone, Smartphone, Shield, Zap, Check, Copy, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthModal } from '@/components/auth-modal';
 import { FreeTrialModal } from '@/components/free-trial-modal';
+import { PaymentModal } from '@/components/payment-modal';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function Landing() {
   const [, setLocation] = useLocation();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isFreeTrialModalOpen, setIsFreeTrialModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const { user } = useAuth();
 
@@ -76,7 +78,7 @@ export default function Landing() {
               <p className="text-xl text-slate-600 mb-8 max-w-3xl mx-auto">
                 Connect your WhatsApp account and start sending messages programmatically with our easy-to-use REST API. No complex setup, just scan a QR code and you're ready to go.
               </p>
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <Button 
                   onClick={() => setIsFreeTrialModalOpen(true)}
                   size="lg"
@@ -85,9 +87,20 @@ export default function Landing() {
                   🚀 Start Free Trial
                 </Button>
                 <Button 
+                  onClick={() => setIsPaymentModalOpen(true)}
+                  variant="outline" 
+                  size="lg"
+                  className="text-lg px-12 py-4 font-semibold border-2 border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
+                >
+                  <CreditCard className="w-5 h-5 mr-2" />
+                  Choose Plan
+                </Button>
+              </div>
+              <div className="flex justify-center mt-4">
+                <Button 
                   onClick={() => openAuthModal('register')}
                   variant="ghost" 
-                  className="mt-4 text-blue-600 hover:text-blue-700 underline"
+                  className="text-blue-600 hover:text-blue-700 underline"
                 >
                   Already have an account? Sign in
                 </Button>
@@ -182,7 +195,10 @@ export default function Landing() {
                       Basic Support
                     </li>
                   </ul>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Button 
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                    onClick={() => setIsPaymentModalOpen(true)}
+                  >
                     Choose Package
                   </Button>
                 </div>
@@ -222,7 +238,10 @@ export default function Landing() {
                       Advanced Analytics
                     </li>
                   </ul>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Button 
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                    onClick={() => setIsPaymentModalOpen(true)}
+                  >
                     Choose Package
                   </Button>
                 </div>
@@ -259,7 +278,10 @@ export default function Landing() {
                       Cost Savings
                     </li>
                   </ul>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                  <Button 
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                    onClick={() => setIsPaymentModalOpen(true)}
+                  >
                     Choose Package
                   </Button>
                 </div>
@@ -281,7 +303,10 @@ export default function Landing() {
                       2 Instances • 6 Months
                     </div>
                   </div>
-                  <Button className="w-full bg-blue-600 hover:bg-blue-700 mb-4">
+                  <Button 
+                    className="w-full bg-blue-600 hover:bg-blue-700 mb-4"
+                    onClick={() => setIsPaymentModalOpen(true)}
+                  >
                     Choose Package
                   </Button>
                   <p className="text-sm text-slate-600">Best value for growing businesses</p>
@@ -301,7 +326,10 @@ export default function Landing() {
                       2 Instances • 1 Year • Best Deal
                     </div>
                   </div>
-                  <Button className="w-full bg-emerald-600 hover:bg-emerald-700 mb-4">
+                  <Button 
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 mb-4"
+                    onClick={() => setIsPaymentModalOpen(true)}
+                  >
                     Choose Package
                   </Button>
                   <p className="text-sm text-slate-600">Maximum savings for long-term users</p>
@@ -444,6 +472,11 @@ export default function Landing() {
       <FreeTrialModal 
         isOpen={isFreeTrialModalOpen}
         onClose={() => setIsFreeTrialModalOpen(false)}
+      />
+
+      <PaymentModal 
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
       />
     </div>
   );

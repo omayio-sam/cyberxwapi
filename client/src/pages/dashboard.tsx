@@ -12,6 +12,7 @@ import { AnalyticsPage } from '@/components/dashboard-pages/analytics';
 import { WebhooksPage } from '@/components/dashboard-pages/webhooks';
 import { SettingsPage } from '@/components/dashboard-pages/settings';
 import { InstanceManagementPage } from '@/components/dashboard-pages/instance-management';
+import { PaymentModal } from '@/components/payment-modal';
 
 interface Subscription {
   plan: {
@@ -26,11 +27,12 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const [currentPage, setCurrentPage] = useState('overview');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const { user, logout } = useAuth();
 
   // Fetch user subscription data
   const { data: subscription } = useQuery<Subscription>({
-    queryKey: ['/api/user/subscription'],
+    queryKey: ['/api/subscription/current'],
     enabled: !!user,
   });
 
@@ -106,6 +108,7 @@ export default function Dashboard() {
           onLogout={handleLogout}
           onGoBack={handleGoBack}
           onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          onUpgrade={() => setIsPaymentModalOpen(true)}
           isMobileMenuOpen={isMobileMenuOpen}
         />
         
@@ -114,6 +117,12 @@ export default function Dashboard() {
           {renderCurrentPage()}
         </main>
       </div>
+
+      {/* Payment Modal */}
+      <PaymentModal 
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+      />
     </div>
   );
 }
