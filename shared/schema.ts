@@ -180,6 +180,7 @@ export type InstanceType = {
   userId: string;
   instanceId: string;
   sequentialNumber?: number;
+  displayName?: string;
   phoneNumber?: string;
   isConnected: boolean;
   sessionData?: any;

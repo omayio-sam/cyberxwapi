@@ -177,6 +177,10 @@ export function OverviewPage() {
                   <span className="text-slate-600">Connected Account:</span>
                   <span className="font-medium text-slate-900">{whatsappStatus.phoneNumber}</span>
                 </div>
+                <div className="flex items-center justify-between text-sm mt-2">
+                  <span className="text-slate-600">Instance:</span>
+                  <span className="font-medium text-slate-900">Instance 1</span>
+                </div>
               </div>
             )}
           </CardContent>

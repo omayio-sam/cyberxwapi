@@ -327,7 +327,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
             }
             
-            console.log('✅ Auto-detected live WhatsApp session - created instance:', autoInstanceId);
+            console.log('✅ Auto-detected live WhatsApp session - created instance for user:', authReq.user.userId);
           } else {
             // Update existing instance status to connected if it's not already
             const firstInstance = existingInstances[0];
@@ -336,7 +336,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 isConnected: true,
                 phoneNumber: liveSessionStatus.phoneNumber || undefined
               });
-              console.log('✅ Auto-updated instance status to connected:', firstInstance.instanceId);
+              console.log('✅ Auto-updated instance status to connected for user:', authReq.user.userId);
             }
           }
         }
@@ -378,8 +378,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const statusInfo = await whatsappService.getSessionStatus(authReq.user.userId);
           return {
             id: instance._id,
-            instanceId: instance.instanceId,
+            instanceId: instance.instanceId, // Keep internal ID for backend operations
             sequentialNumber: instance.sequentialNumber,
+            displayName: `Instance ${instance.sequentialNumber || 1}`, // Client-safe display name
             phoneNumber: statusInfo.phoneNumber || 'Not connected',
             status: statusInfo.isConnected ? 'connected' : 'disconnected',
             lastConnected: statusInfo.isConnected ? new Date().toISOString() : undefined,
@@ -424,7 +425,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         instanceId
       });
 
-      console.log('Created new instance:', instanceId, 'for user:', authReq.user.userId);
+      console.log('Created new instance for user:', authReq.user.userId);
 
       res.json({ 
         success: true, 
