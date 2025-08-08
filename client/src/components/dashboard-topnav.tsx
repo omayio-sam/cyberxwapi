@@ -19,8 +19,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+interface Subscription {
+  plan: {
+    name: string;
+    duration: number;
+  };
+  status: 'active' | 'trial' | 'expired';
+  endDate: string;
+}
+
 interface DashboardTopNavProps {
   user: { email: string; id: string };
+  subscription?: Subscription;
   onLogout: () => void;
   onGoBack?: () => void;
   onMobileMenuToggle?: () => void;
@@ -29,6 +39,7 @@ interface DashboardTopNavProps {
 
 export function DashboardTopNav({ 
   user, 
+  subscription,
   onLogout, 
   onGoBack, 
   onMobileMenuToggle, 
@@ -37,6 +48,27 @@ export function DashboardTopNav({
   
   const getInitials = (email: string) => {
     return email.split('@')[0].substring(0, 2).toUpperCase();
+  };
+
+  const getDaysRemaining = (endDate: string) => {
+    const days = Math.ceil((new Date(endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    return Math.max(0, days);
+  };
+
+  const getSubscriptionText = () => {
+    if (!subscription) return 'Loading...';
+    
+    if (subscription.status === 'trial') {
+      const remainingDays = getDaysRemaining(subscription.endDate);
+      return `${remainingDays} day${remainingDays !== 1 ? 's' : ''} remaining`;
+    }
+    
+    if (subscription.status === 'active') {
+      const remainingDays = getDaysRemaining(subscription.endDate);
+      return `${remainingDays} day${remainingDays !== 1 ? 's' : ''} remaining`;
+    }
+    
+    return 'Plan expired';
   };
 
   return (
@@ -76,7 +108,7 @@ export function DashboardTopNav({
                     <p className="text-sm font-medium text-slate-900 truncate max-w-32">
                       {user.email}
                     </p>
-                    <p className="text-xs text-slate-500">23 days remaining</p>
+                    <p className="text-xs text-slate-500">{getSubscriptionText()}</p>
                   </div>
                 </div>
                 <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
@@ -87,7 +119,7 @@ export function DashboardTopNav({
                 <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium leading-none">{user.email}</p>
                   <p className="text-xs leading-none text-muted-foreground">
-                    23 days remaining
+                    {getSubscriptionText()}
                   </p>
                 </div>
               </DropdownMenuLabel>

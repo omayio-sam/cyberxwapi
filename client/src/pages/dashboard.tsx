@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
 import { DashboardSidebar } from '@/components/dashboard-sidebar';
 import { DashboardTopNav } from '@/components/dashboard-topnav';
@@ -12,11 +13,26 @@ import { WebhooksPage } from '@/components/dashboard-pages/webhooks';
 import { SettingsPage } from '@/components/dashboard-pages/settings';
 import { InstanceManagementPage } from '@/components/dashboard-pages/instance-management';
 
+interface Subscription {
+  plan: {
+    name: string;
+    duration: number;
+  };
+  status: 'active' | 'trial' | 'expired';
+  endDate: string;
+}
+
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const [currentPage, setCurrentPage] = useState('overview');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+
+  // Fetch user subscription data
+  const { data: subscription } = useQuery<Subscription>({
+    queryKey: ['/api/user/subscription'],
+    enabled: !!user,
+  });
 
   if (!user) {
     setLocation('/');
@@ -86,6 +102,7 @@ export default function Dashboard() {
         {/* Top Navigation */}
         <DashboardTopNav
           user={user}
+          subscription={subscription}
           onLogout={handleLogout}
           onGoBack={handleGoBack}
           onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}

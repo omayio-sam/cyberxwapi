@@ -534,6 +534,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User subscription info
+  app.get('/api/user/subscription', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      const subscription = await storage.getSubscriptionByUserId(authReq.user.userId);
+      
+      if (!subscription) {
+        return res.status(404).json({ message: 'No subscription found' });
+      }
+
+      res.json({
+        plan: subscription.plan,
+        status: subscription.status,
+        startDate: subscription.startDate,
+        endDate: subscription.endDate,
+        autoRenew: subscription.autoRenew
+      });
+    } catch (error) {
+      console.error('Subscription fetch error:', error);
+      res.status(500).json({ message: 'Failed to fetch subscription' });
+    }
+  });
+
   // Message history
   app.get('/api/user/messages', authenticateToken, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
