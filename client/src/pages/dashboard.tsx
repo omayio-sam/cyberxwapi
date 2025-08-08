@@ -65,8 +65,8 @@ export default function Dashboard() {
         onGoBack={handleGoBack}
       />
 
-      {/* Main Content - Updated for wider sidebar */}
-      <div className="lg:pl-80">
+      {/* Main Content - Updated for always visible sidebar */}
+      <div className="pl-80">
         <main className="px-4 py-8 lg:px-8">
           {renderCurrentPage()}
         </main>

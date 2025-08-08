@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import { useLocation } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
 import { 
   PlayCircle, 
@@ -11,8 +9,6 @@ import {
   LogOut,
   Home,
   BarChart3,
-  Menu,
-  X,
   Smartphone,
   ArrowLeft,
   CheckCircle,
@@ -54,7 +50,6 @@ const sidebarItems = [
 ];
 
 export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, onGoBack }: DashboardSidebarProps) {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const getInitials = (email: string) => {
     return email.split('@')[0].substring(0, 2).toUpperCase();
@@ -167,10 +162,7 @@ export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, on
                         ? "bg-blue-600 text-white hover:bg-blue-700" 
                         : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                     )}
-                    onClick={() => {
-                      onPageChange(item.id);
-                      setIsMobileMenuOpen(false);
-                    }}
+                    onClick={() => onPageChange(item.id)}
                   >
                     <Icon className="w-4 h-4 mr-3" />
                     {item.label}
@@ -303,40 +295,8 @@ export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, on
 
   return (
     <>
-      {/* Mobile Menu Button */}
-      <div className="lg:hidden fixed top-4 left-4 z-50">
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="bg-white shadow-md"
-        >
-          {isMobileMenuOpen ? (
-            <X className="w-4 h-4" />
-          ) : (
-            <Menu className="w-4 h-4" />
-          )}
-        </Button>
-      </div>
-
-      {/* Mobile Overlay */}
-      {isMobileMenuOpen && (
-        <div 
-          className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* Desktop Sidebar - Sticky on large screens */}
-      <div className="hidden lg:flex lg:w-80 lg:flex-col lg:fixed lg:inset-y-0 lg:z-30 bg-white border-r border-slate-200 shadow-lg">
-        <SidebarContent />
-      </div>
-
-      {/* Mobile Sidebar */}
-      <div className={cn(
-        "lg:hidden fixed inset-y-0 left-0 z-40 w-80 bg-white border-r border-slate-200 shadow-xl transform transition-transform duration-300 ease-in-out",
-        isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
+      {/* Sidebar - Always visible and stuck on all screen sizes */}
+      <div className="fixed inset-y-0 left-0 z-30 w-80 bg-white border-r border-slate-200 shadow-lg flex flex-col">
         <SidebarContent />
       </div>
     </>
