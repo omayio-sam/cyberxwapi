@@ -204,7 +204,7 @@ export class SaaSStorage implements IStorage {
         
         // Generate new API key that user can see and copy
         const apiKeyValue = crypto.default.randomBytes(32).toString('hex');
-        const key = `${existingKey.keyPrefix}_${apiKeyValue}`;
+        const key = apiKeyValue; // Simple hex string without prefix
         const hash = await bcrypt.default.hash(key, 12);
         
         // Update the existing API key record with new hash
@@ -227,7 +227,7 @@ export class SaaSStorage implements IStorage {
       // Generate API key directly here
       const apiKeyValue = crypto.default.randomBytes(32).toString('hex');
       const prefix = `cyber-x_${crypto.default.randomBytes(4).toString('hex')}`;
-      const key = `${prefix}_${apiKeyValue}`;
+      const key = apiKeyValue; // Simple hex string without prefix
       const hash = await bcrypt.default.hash(key, 12);
       const newApiKey = await this.createApiKey({
         userId,

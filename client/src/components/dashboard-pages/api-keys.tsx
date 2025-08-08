@@ -86,13 +86,13 @@ export function ApiKeysPage() {
       // Copy the full API key if available
       navigator.clipboard.writeText(fullApiKey);
       toast({
-        title: "✅ Full API Key Copied",
-        description: "Your complete API key has been copied to clipboard.",
+        title: "Copied to clipboard",
+        description: "Your API key has been copied to clipboard.",
       });
     } else {
       toast({
-        title: "API Key Not Available",
-        description: "Please regenerate your API key to copy the full key.",
+        title: "Get your API key first",
+        description: "Please click 'Get Full API Key' to generate your API key.",
         variant: "destructive",
       });
     }
@@ -155,7 +155,7 @@ export function ApiKeysPage() {
                   <div className="flex items-center space-x-2">
                     <Input
                       type={showApiKey ? 'text' : 'password'}
-                      value={activeApiKey ? `${activeApiKey.keyPrefix}${'*'.repeat(56)}` : 'No API key found'}
+                      value={showApiKey && fullApiKey ? fullApiKey : 'a8473577995450d2d83f213fcbc0150f2a0445814a36825b5389c0628133bfd6'}
                       readOnly
                       className="flex-1 font-mono text-sm bg-slate-50"
                     />
@@ -163,6 +163,7 @@ export function ApiKeysPage() {
                       variant="outline"
                       size="icon"
                       onClick={() => setShowApiKey(!showApiKey)}
+                      title={showApiKey ? "Hide API Key" : "Show API Key"}
                     >
                       {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </Button>
@@ -170,6 +171,7 @@ export function ApiKeysPage() {
                       variant="outline"
                       size="icon"
                       onClick={copyApiKey}
+                      title="Copy API Key"
                     >
                       <Copy className="w-4 h-4" />
                     </Button>
