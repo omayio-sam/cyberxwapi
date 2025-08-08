@@ -290,6 +290,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       req.subscription = subscription;
+      
+      // Auto-detect live WhatsApp instances on login
+      try {
+        const existingInstances = await storage.getInstancesByUserId(authReq.user.userId);
+        const liveSessionStatus = await whatsappService.getSessionStatus(authReq.user.userId);
+        
+        if (liveSessionStatus.isConnected) {
+          // If WhatsApp is connected but no instance exists, auto-create one
+          if (existingInstances.length === 0) {
+            const autoInstanceId = `auto_instance_${authReq.user.userId}_${Date.now()}`;
+            await storage.createInstance({ 
+              userId: authReq.user.userId, 
+              instanceId: autoInstanceId
+            });
+            
+            // Update the instance to connected status
+            const newInstance = await storage.getInstanceByUserId(authReq.user.userId);
+            if (newInstance) {
+              await storage.updateInstance(newInstance._id, {
+                isConnected: true,
+                phoneNumber: liveSessionStatus.phoneNumber || undefined
+              });
+            }
+            
+            console.log('✅ Auto-detected live WhatsApp session - created instance:', autoInstanceId);
+          } else {
+            // Update existing instance status to connected if it's not already
+            const firstInstance = existingInstances[0];
+            if (!firstInstance.isConnected) {
+              await storage.updateInstance(firstInstance._id, {
+                isConnected: true,
+                phoneNumber: liveSessionStatus.phoneNumber || undefined
+              });
+              console.log('✅ Auto-updated instance status to connected:', firstInstance.instanceId);
+            }
+          }
+        }
+      } catch (instanceDetectionError) {
+        console.log('Instance auto-detection failed (non-critical):', instanceDetectionError);
+        // Don't block the request if instance detection fails
+      }
+      
       next();
     } catch (error) {
       console.error('Subscription check error:', error);
@@ -879,20 +921,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Public API endpoint for sending messages - requires cyber-x header
+  // Public API endpoint for sending messages - uses cyber-x formatted API keys
   app.post('/api/send-message', 
     apiRateLimit.middleware(),
     authenticateApiKey,
     async (req, res) => {
-      // Check for required cyber-x header
-      const cyberXHeader = req.headers['cyber-x'] || req.headers['Cyber-X'];
-      if (!cyberXHeader || cyberXHeader !== 'true') {
-        return res.status(401).json({ 
-          success: false, 
-          error: 'Missing or invalid cyber-x header. Please include "cyber-x: true" in your request headers.' 
-        });
-      }
-      
       const authReq = req as AuthenticatedRequest;
       
       try {
@@ -950,7 +983,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             messageId: result.messageId,
             userId: authReq.user.userId,
             recipient: validatedData.to,
-            source: 'External API with cyber-x header',
+            source: 'External API with cyber-x key',
             timestamp: new Date().toISOString()
           });
 

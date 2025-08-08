@@ -55,9 +55,9 @@ export class AuthService {
   }
 
   static generateApiKey(): { key: string; hash: string; prefix: string } {
-    const key = `ntr_sk_${crypto.randomBytes(32).toString('hex')}`;
+    const key = `cyber-x_${crypto.randomBytes(28).toString('hex')}`;
     const hash = crypto.createHash('sha256').update(key).digest('hex');
-    const prefix = key.substring(0, 8);
+    const prefix = key.substring(0, 10);
     
     return { key, hash, prefix };
   }

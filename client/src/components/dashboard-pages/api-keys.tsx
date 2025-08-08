@@ -370,8 +370,7 @@ export function ApiKeysPage() {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
-    'X-API-Key': '`}<span className="text-yellow-400">your-full-api-key-here</span>{`',
-    '`}<span className="text-red-400">cyber-x</span>{`': '`}<span className="text-red-400">true</span>{`'
+    'X-API-Key': '`}<span className="text-yellow-400">cyber-x_your-api-key-here</span>{`'
   },
   body: JSON.stringify({
     to: '+254712345678',
@@ -383,14 +382,14 @@ const data = await response.json();
 console.log(data);`}
                   </div>
                 </div>
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
                   <div className="flex items-center space-x-2">
-                    <AlertTriangle className="w-5 h-5 text-amber-600" />
-                    <div className="font-semibold text-amber-800">Required: cyber-x Header</div>
+                    <CheckCircle className="w-5 h-5 text-emerald-600" />
+                    <div className="font-semibold text-emerald-800">CYBER-X API Key Format</div>
                   </div>
-                  <p className="text-amber-700 text-sm mt-2">
-                    All external API requests MUST include the header <code className="bg-amber-100 px-1 rounded">cyber-x: true</code>. 
-                    Requests without this header will be rejected with a 401 error.
+                  <p className="text-emerald-700 text-sm mt-2">
+                    All API keys are automatically generated with the <code className="bg-emerald-100 px-1 rounded">cyber-x_</code> prefix. 
+                    This identifies your keys as part of the CYBER-X platform.
                   </p>
                 </div>
               </div>
