@@ -6,7 +6,8 @@ import {
   Webhook, 
   Phone,
   Home,
-  BarChart3
+  BarChart3,
+  Smartphone
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,7 @@ interface DashboardSidebarProps {
 const sidebarItems = [
   { id: 'overview', label: 'Overview', icon: Home },
   { id: 'playground', label: 'API Playground', icon: PlayCircle },
+  { id: 'instances', label: 'Instances', icon: Smartphone },
   { id: 'api-keys', label: 'API Keys', icon: Key },
   { id: 'messages', label: 'Recent Messages', icon: MessageCircle },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
@@ -32,15 +34,15 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
   const SidebarContent = () => (
     <>
       {/* Logo and Brand */}
-      <div className="flex items-center space-x-2 px-6 py-4 border-b border-slate-200">
-        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-          <Phone className="w-5 h-5 text-white" />
+      <div className="flex items-center space-x-2 px-4 py-3 border-b border-slate-200">
+        <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center">
+          <Phone className="w-4 h-4 text-white" />
         </div>
-        <span className="text-xl font-bold text-slate-900">CYBERX API</span>
+        <span className="text-lg font-bold text-slate-900 hidden sm:block">CYBERX API</span>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">
+      <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto">
         {/* Main Navigation */}
         <div>
           <ul className="space-y-2">
@@ -53,15 +55,15 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
                   <Button
                     variant={isActive ? "default" : "ghost"}
                     className={cn(
-                      "w-full justify-start text-left",
+                      "w-full justify-start text-left text-sm",
                       isActive 
                         ? "bg-blue-600 text-white hover:bg-blue-700" 
                         : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                     )}
                     onClick={() => onPageChange(item.id)}
                   >
-                    <Icon className="w-4 h-4 mr-3" />
-                    {item.label}
+                    <Icon className="w-4 h-4 mr-2" />
+                    <span className="hidden sm:block">{item.label}</span>
                   </Button>
                 </li>
               );
@@ -77,7 +79,7 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
   return (
     <>
       {/* Sidebar - Always visible and stuck, responsive width */}
-      <div className="fixed inset-y-0 left-0 z-30 w-64 lg:w-80 bg-white border-r border-slate-200 shadow-lg flex flex-col max-h-screen overflow-hidden">
+      <div className="fixed inset-y-0 left-0 z-30 w-16 sm:w-56 lg:w-64 bg-white border-r border-slate-200 shadow-sm flex flex-col max-h-screen overflow-hidden">
         <SidebarContent />
       </div>
     </>

@@ -49,6 +49,7 @@ export default function Dashboard() {
         return <WebhooksPage />;
       case 'settings':
         return <SettingsPage />;
+      case 'instances':
       case 'instance-management':
         return <InstanceManagementPage />;
       default:
@@ -81,7 +82,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content */}
-      <div className="lg:pl-80 pl-0 min-h-screen bg-slate-50">
+      <div className="pl-16 sm:pl-56 lg:pl-64 min-h-screen bg-slate-50">
         {/* Top Navigation */}
         <DashboardTopNav
           user={user}

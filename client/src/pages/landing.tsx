@@ -3,11 +3,13 @@ import { useLocation } from 'wouter';
 import { Phone, Smartphone, Shield, Zap, Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AuthModal } from '@/components/auth-modal';
+import { FreeTrialModal } from '@/components/free-trial-modal';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function Landing() {
   const [, setLocation] = useLocation();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isFreeTrialModalOpen, setIsFreeTrialModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const { user } = useAuth();
 
@@ -76,21 +78,28 @@ export default function Landing() {
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
                 <Button 
-                  onClick={() => openAuthModal('register')}
+                  onClick={() => setIsFreeTrialModalOpen(true)}
                   size="lg"
-                  className="bg-blue-600 hover:bg-blue-700 text-lg px-8 py-4"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-lg px-8 py-4 font-semibold"
+                >
+                  🚀 Start Free Trial
+                </Button>
+                <Button 
+                  onClick={() => openAuthModal('register')}
+                  variant="outline" 
+                  size="lg"
+                  className="border-blue-600 text-blue-600 hover:bg-blue-50 text-lg px-8 py-4"
                 >
                   Choose Package
                 </Button>
-                <Button 
-                  variant="outline" 
-                  size="lg"
-                  className="border-slate-300 text-slate-700 hover:border-slate-400 text-lg px-8 py-4"
-                >
-                  View Documentation
-                </Button>
               </div>
-              <p className="text-sm text-slate-500 mt-4">Free 3-Day Trial • No credit card required</p>
+              <div className="flex flex-col items-center mt-6 space-y-2">
+                <div className="flex items-center space-x-2 text-emerald-600 font-medium">
+                  <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                  <span>3-Day Free Trial • No Credit Card Required</span>
+                </div>
+                <p className="text-sm text-slate-500">Connect 1 WhatsApp instance instantly • Full API access</p>
+              </div>
             </div>
           </div>
         </section>
@@ -431,6 +440,11 @@ export default function Landing() {
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         initialMode={authMode}
+      />
+      
+      <FreeTrialModal 
+        isOpen={isFreeTrialModalOpen}
+        onClose={() => setIsFreeTrialModalOpen(false)}
       />
     </div>
   );
