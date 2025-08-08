@@ -546,26 +546,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const result = await storage.getOrCreatePermanentApiKey(authReq.user.userId);
 
-      // This should only happen for new keys
-      console.log('Created new permanent API key for user:', authReq.user.userId);
-      res.json({ 
-        apiKey: result.key,
-        message: 'Your permanent API key has been created. Copy and save it securely - this is the only time you will see it.',
-        isNew: true
-      });
+      if (result.isNew) {
+        console.log('Created new permanent API key for user:', authReq.user.userId);
+        res.json({ 
+          apiKey: result.key,
+          message: 'Your permanent API key has been created. You can access it anytime from this page.',
+          isNew: true
+        });
+      } else {
+        console.log('Retrieved existing permanent API key for user:', authReq.user.userId);
+        res.json({ 
+          apiKey: result.key,
+          message: 'Here is your permanent API key. You can copy it anytime you need it.',
+          isNew: false
+        });
+      }
       
     } catch (error) {
       console.error('API key access error:', error);
-      
-      if (error.message.startsWith('PERMANENT_KEY_EXISTS:')) {
-        const message = error.message.replace('PERMANENT_KEY_EXISTS:', '');
-        res.status(400).json({ 
-          message: message,
-          hasExistingKey: true
-        });
-      } else {
-        res.status(500).json({ message: 'Failed to get API key' });
-      }
+      res.status(500).json({ message: 'Failed to get API key' });
     }
   });
 

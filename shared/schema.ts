@@ -17,6 +17,7 @@ const apiKeySchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   keyHash: { type: String, required: true },
   keyPrefix: { type: String, required: true },
+  keyValue: { type: String, required: true }, // Store the actual key for retrieval
   isActive: { type: Boolean, default: true },
   creditsUsed: { type: Number, default: 0 },
   creditsLimit: { type: Number, default: 1000 },

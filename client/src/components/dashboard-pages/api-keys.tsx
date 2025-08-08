@@ -47,37 +47,27 @@ export function ApiKeysPage() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
       
-      if (data.apiKey && data.isNew) {
-        // New key was created - show it to user
-        setFullApiKey(data.apiKey);
-        setShowApiKey(true);
-        
+      // Always show the key when successfully retrieved
+      setFullApiKey(data.apiKey);
+      setShowApiKey(true);
+      
+      if (data.isNew) {
         toast({
           title: "Permanent API Key Created",
-          description: "Your permanent API key has been created and copied to clipboard. Save it securely!",
+          description: "Your permanent API key has been created and copied to clipboard!",
         });
-        
-        // Copy full key to clipboard
-        navigator.clipboard.writeText(data.apiKey);
       } else {
-        // Key already exists
         toast({
-          title: "API Key Already Exists",
-          description: data.message || "You already have a permanent API key. Use the one you saved when you first generated it.",
-          variant: "destructive",
+          title: "API Key Retrieved",
+          description: "Your permanent API key has been copied to clipboard.",
         });
       }
+      
+      // Copy full key to clipboard
+      navigator.clipboard.writeText(data.apiKey);
     },
     onError: (error: any) => {
-      const errorData = error.data || {};
-      
-      if (errorData.hasExistingKey) {
-        toast({
-          title: "Permanent API Key Exists",
-          description: "You already have a permanent API key. For security, we cannot display it again. Please use your saved key.",
-          variant: "destructive",
-        });
-      } else if (error.message.includes('403') && error.message.includes('subscription')) {
+      if (error.message.includes('403') && error.message.includes('subscription')) {
         toast({
           title: "Subscription Required",
           description: "You need an active subscription to generate API keys. Please choose a subscription plan.",
@@ -223,7 +213,7 @@ export function ApiKeysPage() {
                   ) : (
                     <>
                       <Key className="w-4 h-4 mr-2" />
-                      {activeApiKey ? 'Access My Permanent Key' : 'Generate Permanent API Key'}
+                      {activeApiKey ? 'Copy My API Key' : 'Generate Permanent API Key'}
                     </>
                   )}
                 </Button>
