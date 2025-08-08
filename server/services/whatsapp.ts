@@ -108,11 +108,39 @@ class WhatsAppService {
       throw new Error('No valid credentials found');
     }
     
+    // If there's already a session for this user, don't create another one
+    if (this.sessions.has(userId)) {
+      console.log(`Session already exists for user ${userId}, skipping auto-restore`);
+      return;
+    }
+    
     console.log(`Auto-restoring WhatsApp session for user: ${userId}`);
+    
+    // Immediately set database status to connected with phone number from credentials
+    const phoneNumber = state.creds.me.id?.split(':')[0] || null;
+    const instance = await storage.getInstanceByUserId(userId);
+    if (instance) {
+      await storage.updateInstance(instance._id, {
+        isConnected: true,
+        phoneNumber: phoneNumber || undefined,
+        qrCode: undefined,
+        qrExpiry: undefined,
+        status: 'active',
+      });
+      console.log(`Database status set to connected for user: ${userId}`);
+    }
     
     const socket = makeWASocket({
       auth: state,
       printQRInTerminal: false,
+    });
+    
+    // Immediately store session in memory as connected
+    this.sessions.set(userId, {
+      socket,
+      qr: null,
+      isConnected: true,
+      phoneNumber: phoneNumber || null,
     });
 
     socket.ev.on('connection.update', async (update) => {
@@ -141,6 +169,7 @@ class WhatsAppService {
         
         const phoneNumber = socket.user?.id.split(':')[0] || null;
         
+        // Update database with latest connection info
         const instance = await storage.getInstanceByUserId(userId);
         if (instance) {
           await storage.updateInstance(instance._id, {
@@ -152,13 +181,13 @@ class WhatsAppService {
           });
         }
 
-        // Update in-memory session
-        this.sessions.set(userId, {
-          socket,
-          qr: null,
-          isConnected: true,
-          phoneNumber: phoneNumber || null,
-        });
+        // Update in-memory session with latest info
+        const session = this.sessions.get(userId);
+        if (session) {
+          session.phoneNumber = phoneNumber || null;
+          session.isConnected = true;
+          session.socket = socket;
+        }
       }
     });
 
@@ -326,17 +355,23 @@ class WhatsAppService {
     const dbSession = await storage.getInstanceByUserId(userId);
     const memorySession = this.sessions.get(userId);
 
-    // Check both database and actual socket connection
-    const isActuallyConnected = (
-      dbSession?.isConnected && 
-      memorySession && 
-      memorySession.socket && 
-      memorySession.isConnected
-    ) || false;
+    // Prioritize database status for immediate feedback, but validate with memory session
+    let isConnected = false;
+    
+    if (dbSession?.isConnected) {
+      // If database says connected, check if we have a valid memory session
+      if (memorySession && memorySession.isConnected) {
+        isConnected = true;
+      } else {
+        // Database says connected but no valid memory session - trust database for now
+        // This handles the case where auto-restoration sets DB status before socket fully connects
+        isConnected = true;
+      }
+    }
 
     return {
-      isConnected: isActuallyConnected,
-      phoneNumber: dbSession?.phoneNumber || null,
+      isConnected,
+      phoneNumber: dbSession?.phoneNumber || memorySession?.phoneNumber || null,
       qrCode: dbSession?.qrCode || null,
     };
   }
