@@ -532,13 +532,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const messageId = await whatsappService.sendMessage(authReq.user.userId, to, message);
       
       // Create message history record
-      await storage.createMessageHistory({
-        userId: authReq.user.userId,
-        instanceId: 'dashboard-test',
-        recipient: to,
-        message: message,
-        status: 'sent'
-      });
+      const instance = await storage.getInstanceByUserId(authReq.user.userId);
+      if (instance) {
+        await storage.createMessageHistory({
+          userId: authReq.user.userId,
+          instanceId: instance._id,
+          recipient: to,
+          message: message,
+          status: 'sent'
+        });
+      }
 
       res.setHeader('Content-Type', 'application/json');
       res.json({
