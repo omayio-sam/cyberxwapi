@@ -46,23 +46,38 @@ export function ApiKeysPage() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
-      setFullApiKey(data.apiKey); // Store full key for copying
-      setShowApiKey(true); // Automatically show the new key
       
-      toast({
-        title: data.message?.includes('created') ? "Permanent API Key Created" : "Permanent API Key Retrieved",
-        description: data.message || "Your permanent API key is ready for use.",
-      });
-      
-      // Copy full key to clipboard
-      navigator.clipboard.writeText(data.apiKey);
-      toast({
-        title: "✅ Full API Key Copied",
-        description: "Your complete API key has been copied to clipboard.",
-      });
+      if (data.apiKey && data.isNew) {
+        // New key was created - show it to user
+        setFullApiKey(data.apiKey);
+        setShowApiKey(true);
+        
+        toast({
+          title: "Permanent API Key Created",
+          description: "Your permanent API key has been created and copied to clipboard. Save it securely!",
+        });
+        
+        // Copy full key to clipboard
+        navigator.clipboard.writeText(data.apiKey);
+      } else {
+        // Key already exists
+        toast({
+          title: "API Key Already Exists",
+          description: data.message || "You already have a permanent API key. Use the one you saved when you first generated it.",
+          variant: "destructive",
+        });
+      }
     },
     onError: (error: any) => {
-      if (error.message.includes('403') && error.message.includes('subscription')) {
+      const errorData = error.data || {};
+      
+      if (errorData.hasExistingKey) {
+        toast({
+          title: "Permanent API Key Exists",
+          description: "You already have a permanent API key. For security, we cannot display it again. Please use your saved key.",
+          variant: "destructive",
+        });
+      } else if (error.message.includes('403') && error.message.includes('subscription')) {
         toast({
           title: "Subscription Required",
           description: "You need an active subscription to generate API keys. Please choose a subscription plan.",
@@ -70,7 +85,7 @@ export function ApiKeysPage() {
         });
       } else {
         toast({
-          title: "Failed to regenerate API key",
+          title: "Failed to get API key",
           description: error.message,
           variant: "destructive",
         });
@@ -208,7 +223,7 @@ export function ApiKeysPage() {
                   ) : (
                     <>
                       <Key className="w-4 h-4 mr-2" />
-                      {activeApiKey ? 'Get Full API Key' : 'Generate API Key'}
+                      {activeApiKey ? 'Access My Permanent Key' : 'Generate Permanent API Key'}
                     </>
                   )}
                 </Button>

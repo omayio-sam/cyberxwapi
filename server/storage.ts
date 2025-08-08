@@ -200,7 +200,7 @@ export class SaaSStorage implements IStorage {
     }
   }
 
-  async createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string }): Promise<ApiKeyType> {
+  async createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string; permanentKey?: string }): Promise<ApiKeyType> {
     try {
       const apiKey = await ApiKey.create(apiKeyData);
       return convertObjectId(apiKey.toObject());
@@ -210,43 +210,24 @@ export class SaaSStorage implements IStorage {
     }
   }
 
-  // Get or create permanent API key for user - ensures one key per user
-  async getOrCreatePermanentApiKey(userId: string): Promise<{ apiKey: ApiKeyType; key: string; isNew: boolean }> {
+  // Get or create permanent API key for user - ensures one key per user that NEVER changes
+  async getOrCreatePermanentApiKey(userId: string): Promise<{ apiKey: ApiKeyType; key: string | null; isNew: boolean }> {
     try {
       // Check if user already has an API key
       const existingKeys = await this.getApiKeysByUserId(userId);
       
       if (existingKeys.length > 0) {
-        // User already has an API key - we need to regenerate a new one they can see
-        // Since we can't decrypt the stored hash, create a new key and update the record
+        // User already has a permanent API key - NEVER show it again for security
         const existingKey = existingKeys[0];
         
-        const crypto = await import('crypto');
-        const bcrypt = await import('bcryptjs');
-        
-        // Generate new API key that user can see and copy
-        const apiKeyValue = crypto.default.randomBytes(32).toString('hex');
-        const key = apiKeyValue; // Simple hex string without prefix
-        const hash = await bcrypt.default.hash(key, 12);
-        
-        // Update the existing API key record with new hash
-        const updatedKey = await this.updateApiKey(existingKey._id, {
-          keyHash: hash,
-          lastUsedAt: new Date()
-        });
-        
-        return { 
-          apiKey: updatedKey || existingKey, 
-          key: key, 
-          isNew: false 
-        };
+        throw new Error('PERMANENT_KEY_EXISTS:You already have a permanent API key. For security reasons, we cannot display it again. Please use the key you saved when you first generated it.');
       }
 
-      // Create new permanent API key if none exists
+      // Create new permanent API key only if none exists
       const crypto = await import('crypto');
       const bcrypt = await import('bcryptjs');
       
-      // Generate API key directly here
+      // Generate API key directly here - this will be the ONLY time it's generated
       const apiKeyValue = crypto.default.randomBytes(32).toString('hex');
       const prefix = `cyber-x_${crypto.default.randomBytes(4).toString('hex')}`;
       const key = apiKeyValue; // Simple hex string without prefix
@@ -263,6 +244,9 @@ export class SaaSStorage implements IStorage {
         isNew: true 
       };
     } catch (error) {
+      if (error.message.startsWith('PERMANENT_KEY_EXISTS:')) {
+        throw error; // Re-throw custom error for proper handling
+      }
       console.error('Error getting or creating permanent API key:', error);
       throw error;
     }
