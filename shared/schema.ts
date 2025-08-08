@@ -104,6 +104,27 @@ const freeTrialUsageSchema = new mongoose.Schema({
   timestamps: true,
 });
 
+// User Settings Schema
+const userSettingsSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+  notifications: {
+    email: { type: Boolean, default: true },
+    webhook: { type: Boolean, default: false },
+    sms: { type: Boolean, default: false },
+  },
+  security: {
+    twoFactorEnabled: { type: Boolean, default: false },
+    sessionTimeout: { type: Number, default: 24 }, // hours
+  },
+  preferences: {
+    timezone: { type: String, default: 'UTC' },
+    language: { type: String, default: 'en' },
+    theme: { type: String, enum: ['light', 'dark', 'auto'], default: 'light' },
+  },
+}, {
+  timestamps: true,
+});
+
 // Webhook Log Schema
 const webhookLogSchema = new mongoose.Schema({
   instanceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Instance', required: true },
@@ -125,6 +146,7 @@ export const Subscription = mongoose.model('Subscription', subscriptionSchema);
 export const Payment = mongoose.model('Payment', paymentSchema);
 export const MessageHistory = mongoose.model('MessageHistory', messageHistorySchema);
 export const FreeTrialUsage = mongoose.model('FreeTrialUsage', freeTrialUsageSchema);
+export const UserSettings = mongoose.model('UserSettings', userSettingsSchema);
 export const WebhookLog = mongoose.model('WebhookLog', webhookLogSchema);
 
 // Types
@@ -231,6 +253,27 @@ export type FreeTrialUsageType = {
   updatedAt: Date;
 };
 
+export type UserSettingsType = {
+  _id: string;
+  userId: string;
+  notifications: {
+    email: boolean;
+    webhook: boolean;
+    sms: boolean;
+  };
+  security: {
+    twoFactorEnabled: boolean;
+    sessionTimeout: number;
+  };
+  preferences: {
+    timezone: string;
+    language: string;
+    theme: 'light' | 'dark' | 'auto';
+  };
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export type WebhookLogType = {
   _id: string;
   instanceId: string;
@@ -288,6 +331,23 @@ export const mpesaPaymentSchema = z.object({
   planName: z.string().min(1, "Plan name is required"),
 });
 
+export const updateUserSettingsSchema = z.object({
+  notifications: z.object({
+    email: z.boolean(),
+    webhook: z.boolean(),
+    sms: z.boolean(),
+  }),
+  security: z.object({
+    twoFactorEnabled: z.boolean(),
+    sessionTimeout: z.number().min(1).max(168), // 1 hour to 1 week
+  }),
+  preferences: z.object({
+    timezone: z.string(),
+    language: z.string(),
+    theme: z.enum(['light', 'dark', 'auto']),
+  }),
+});
+
 export const adminUserUpdateSchema = z.object({
   email: z.string().email("Invalid email").optional(),
   role: z.enum(['user', 'admin']).optional(),
@@ -301,4 +361,5 @@ export type BulkMessageRequest = z.infer<typeof bulkMessageSchema>;
 export type CreateInstanceRequest = z.infer<typeof createInstanceSchema>;
 export type UpdateWebhookRequest = z.infer<typeof updateWebhookSchema>;
 export type MpesaPaymentRequest = z.infer<typeof mpesaPaymentSchema>;
+export type UserSettingsRequest = z.infer<typeof updateUserSettingsSchema>;
 export type AdminUserUpdateRequest = z.infer<typeof adminUserUpdateSchema>;

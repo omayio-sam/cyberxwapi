@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
+import { useTheme } from '@/contexts/theme-context';
 import { apiRequest } from '@/lib/queryClient';
 import { 
   Settings as SettingsIcon,
@@ -56,6 +57,7 @@ export function SettingsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { theme, setTheme } = useTheme();
   
   const [settings, setSettings] = useState<UserSettings>({
     notifications: {
@@ -74,12 +76,30 @@ export function SettingsPage() {
     },
   });
 
+  // Fetch user settings
+  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettings>({
+    queryKey: ['/api/user/settings'],
+    enabled: !!user,
+  });
+
+  // Update local state when user settings are fetched
+  useEffect(() => {
+    if (userSettings) {
+      setSettings(userSettings);
+    }
+  }, [userSettings]);
+
   // Mock subscription data
   const mockSubscription: Subscription = {
-    plan: 'Basic',
+    plan: {
+      name: 'Basic',
+      price: 0,
+      instances: 1,
+      duration: 3,
+      features: ['1 WhatsApp Instance', '100 messages/day']
+    },
     status: 'trial',
     endDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-    instances: 1,
   };
 
   const { data: subscription = mockSubscription } = useQuery<Subscription>({
@@ -89,20 +109,25 @@ export function SettingsPage() {
 
   const updateSettingsMutation = useMutation({
     mutationFn: async (newSettings: UserSettings) => {
-      // Mock implementation
-      return new Promise(resolve => setTimeout(resolve, 1000));
+      const response = await apiRequest('PUT', '/api/user/settings', newSettings);
+      return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Update theme immediately when changed
+      if (data.preferences?.theme) {
+        setTheme(data.preferences.theme);
+      }
+      
       toast({
         title: "Settings Updated",
         description: "Your settings have been saved successfully.",
       });
       queryClient.invalidateQueries({ queryKey: ['/api/user/settings'] });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to update settings. Please try again.",
+        description: error.message || "Failed to update settings. Please try again.",
         variant: "destructive",
       });
     },
@@ -116,6 +141,11 @@ export function SettingsPage() {
         [key]: value,
       },
     }));
+    
+    // If theme is changed, update it immediately
+    if (section === 'preferences' && key === 'theme') {
+      setTheme(value);
+    }
   };
 
   const saveSettings = () => {
@@ -218,7 +248,7 @@ export function SettingsPage() {
             <div>
               <Label className="text-sm text-slate-600">Instances</Label>
               <div className="mt-1">
-                <span className="text-lg font-semibold">{subscription.instances}</span>
+                <span className="text-lg font-semibold">{subscription.plan.instances}</span>
                 <p className="text-sm text-slate-500">WhatsApp instances</p>
               </div>
             </div>
@@ -249,45 +279,55 @@ export function SettingsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label htmlFor="email-notifications">Email Notifications</Label>
-              <p className="text-sm text-slate-500">Receive email notifications for important events</p>
+          {settingsLoading ? (
+            <div className="space-y-4">
+              <div className="h-16 bg-slate-100 rounded animate-pulse" />
+              <div className="h-16 bg-slate-100 rounded animate-pulse" />
+              <div className="h-16 bg-slate-100 rounded animate-pulse" />
             </div>
-            <Switch
-              id="email-notifications"
-              checked={settings.notifications.email}
-              onCheckedChange={(checked) => handleSettingsChange('notifications', 'email', checked)}
-            />
-          </div>
-          
-          <Separator />
-          
-          <div className="flex items-center justify-between">
-            <div>
-              <Label htmlFor="webhook-notifications">Webhook Notifications</Label>
-              <p className="text-sm text-slate-500">Send webhooks for real-time event notifications</p>
-            </div>
-            <Switch
-              id="webhook-notifications"
-              checked={settings.notifications.webhook}
-              onCheckedChange={(checked) => handleSettingsChange('notifications', 'webhook', checked)}
-            />
-          </div>
-          
-          <Separator />
-          
-          <div className="flex items-center justify-between">
-            <div>
-              <Label htmlFor="sms-notifications">SMS Notifications</Label>
-              <p className="text-sm text-slate-500">Receive SMS alerts for critical issues</p>
-            </div>
-            <Switch
-              id="sms-notifications"
-              checked={settings.notifications.sms}
-              onCheckedChange={(checked) => handleSettingsChange('notifications', 'sms', checked)}
-            />
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="email-notifications">Email Notifications</Label>
+                  <p className="text-sm text-slate-500">Receive email notifications for important events</p>
+                </div>
+                <Switch
+                  id="email-notifications"
+                  checked={settings.notifications.email}
+                  onCheckedChange={(checked) => handleSettingsChange('notifications', 'email', checked)}
+                />
+              </div>
+              
+              <Separator />
+              
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="webhook-notifications">Webhook Notifications</Label>
+                  <p className="text-sm text-slate-500">Send webhooks for real-time event notifications</p>
+                </div>
+                <Switch
+                  id="webhook-notifications"
+                  checked={settings.notifications.webhook}
+                  onCheckedChange={(checked) => handleSettingsChange('notifications', 'webhook', checked)}
+                />
+              </div>
+              
+              <Separator />
+              
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="sms-notifications">SMS Notifications</Label>
+                  <p className="text-sm text-slate-500">Receive SMS alerts for critical issues</p>
+                </div>
+                <Switch
+                  id="sms-notifications"
+                  checked={settings.notifications.sms}
+                  onCheckedChange={(checked) => handleSettingsChange('notifications', 'sms', checked)}
+                />
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

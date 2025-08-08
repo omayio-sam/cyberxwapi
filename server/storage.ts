@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { 
-  User, ApiKey, Instance, MessageHistory, Subscription, Payment, FreeTrialUsage,
-  type UserType, type ApiKeyType, type InstanceType, type MessageHistoryType, type SubscriptionType, type PaymentType, type FreeTrialUsageType
+  User, ApiKey, Instance, MessageHistory, Subscription, Payment, FreeTrialUsage, UserSettings,
+  type UserType, type ApiKeyType, type InstanceType, type MessageHistoryType, type SubscriptionType, type PaymentType, type FreeTrialUsageType, type UserSettingsType
 } from "@shared/schema";
 
 export interface IStorage {
@@ -44,6 +44,11 @@ export interface IStorage {
   // Free trial methods
   checkFreeTrialUsed(phoneNumber: string): Promise<boolean>;
   recordFreeTrialUsage(phoneNumber: string, userId: string): Promise<FreeTrialUsageType>;
+
+  // User settings methods
+  getUserSettings(userId: string): Promise<UserSettingsType | undefined>;
+  createUserSettings(userId: string, settings: Partial<UserSettingsType>): Promise<UserSettingsType>;
+  updateUserSettings(userId: string, updates: Partial<UserSettingsType>): Promise<UserSettingsType | undefined>;
 
   // Message history methods
   createMessageHistory(messageData: {
@@ -386,6 +391,46 @@ export class SaaSStorage implements IStorage {
     } catch (error) {
       console.error('Error recording free trial usage:', error);
       throw error;
+    }
+  }
+
+  // User settings methods
+  async getUserSettings(userId: string): Promise<UserSettingsType | undefined> {
+    try {
+      const settings = await UserSettings.findOne({ userId });
+      if (!settings) return undefined;
+      return convertObjectId(settings.toObject());
+    } catch (error) {
+      console.error('Error fetching user settings:', error);
+      return undefined;
+    }
+  }
+
+  async createUserSettings(userId: string, settingsData: Partial<UserSettingsType>): Promise<UserSettingsType> {
+    try {
+      const settings = await UserSettings.create({
+        userId,
+        ...settingsData
+      });
+      return convertObjectId(settings.toObject());
+    } catch (error) {
+      console.error('Error creating user settings:', error);
+      throw error;
+    }
+  }
+
+  async updateUserSettings(userId: string, updates: Partial<UserSettingsType>): Promise<UserSettingsType | undefined> {
+    try {
+      const settings = await UserSettings.findOneAndUpdate(
+        { userId },
+        updates,
+        { new: true, upsert: true }
+      );
+      if (!settings) return undefined;
+      return convertObjectId(settings.toObject());
+    } catch (error) {
+      console.error('Error updating user settings:', error);
+      return undefined;
     }
   }
 

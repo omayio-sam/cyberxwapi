@@ -11,9 +11,11 @@ import {
   loginSchema, 
   registerSchema, 
   sendMessageSchema,
+  updateUserSettingsSchema,
   type LoginRequest,
   type RegisterRequest,
   type SendMessageRequest,
+  type UserSettingsRequest,
   mpesaPaymentSchema,
   type MpesaPaymentRequest
 } from "@shared/schema";
@@ -555,6 +557,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Subscription fetch error:', error);
       res.status(500).json({ message: 'Failed to fetch subscription' });
+    }
+  });
+
+  // User settings
+  app.get('/api/user/settings', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      let settings = await storage.getUserSettings(authReq.user.userId);
+      
+      // Create default settings if none exist
+      if (!settings) {
+        settings = await storage.createUserSettings(authReq.user.userId, {
+          notifications: {
+            email: true,
+            webhook: false,
+            sms: false,
+          },
+          security: {
+            twoFactorEnabled: false,
+            sessionTimeout: 24,
+          },
+          preferences: {
+            timezone: 'UTC',
+            language: 'en',
+            theme: 'light',
+          },
+        });
+      }
+      
+      res.json(settings);
+    } catch (error) {
+      console.error('Settings fetch error:', error);
+      res.status(500).json({ message: 'Failed to fetch settings' });
+    }
+  });
+
+  app.put('/api/user/settings', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      // Validate request body
+      const validatedData = updateUserSettingsSchema.parse(req.body);
+      
+      // Update settings in database
+      const updatedSettings = await storage.updateUserSettings(authReq.user.userId, validatedData);
+      
+      if (!updatedSettings) {
+        return res.status(404).json({ message: 'Settings not found' });
+      }
+      
+      res.json(updatedSettings);
+    } catch (error) {
+      console.error('Settings update error:', error);
+      if (error instanceof Error && 'issues' in error) {
+        return res.status(400).json({ message: 'Invalid settings data', details: error });
+      }
+      res.status(500).json({ message: 'Failed to update settings' });
     }
   });
 
