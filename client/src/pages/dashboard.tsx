@@ -141,7 +141,7 @@ export default function Dashboard() {
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <Phone className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-xl font-bold text-slate-900">Dashboard</span>
+                <span className="text-xl font-bold text-slate-900">CYBERX Dashboard</span>
               </div>
             </div>
             <div className="flex items-center space-x-4">
@@ -280,6 +280,25 @@ export default function Dashboard() {
               )}
 
               {/* Actions */}
+              {/* System Credentials */}
+              <div className="bg-slate-50 rounded-lg p-4 mb-4">
+                <h3 className="text-sm font-medium text-slate-900 mb-3">System Credentials</h3>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Consumer Key:</span>
+                    <span className="font-mono text-slate-900">WDz1CyBo6sI78nbkhUHnEEPGbhDAg1iuBqvDNUs9lJyYbN2H</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Consumer Secret:</span>
+                    <span className="font-mono text-slate-900">XhsHQe7c3tuAvnWLduGgGq12G9PZI0SYDgAiTfWTx36I5zy04g...</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Shortcode:</span>
+                    <span className="font-mono text-slate-900">N/A</span>
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Button
                   variant="outline"

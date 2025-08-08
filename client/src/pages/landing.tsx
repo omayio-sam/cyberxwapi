@@ -33,7 +33,7 @@ export default function Landing() {
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <Phone className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-xl font-bold text-slate-900">Nutter API</span>
+                <span className="text-xl font-bold text-slate-900">CYBERX API</span>
               </div>
             </div>
             <div className="flex items-center space-x-4">
@@ -90,7 +90,7 @@ export default function Landing() {
                   View Documentation
                 </Button>
               </div>
-              <p className="text-sm text-slate-500 mt-4">Free 10 messages • No credit card required</p>
+              <p className="text-sm text-slate-500 mt-4">Free 3-Day Trial • No credit card required</p>
             </div>
           </div>
         </section>
@@ -126,6 +126,178 @@ export default function Landing() {
                 </div>
                 <h3 className="text-xl font-semibold text-slate-900 mb-4">Lightning Fast</h3>
                 <p className="text-slate-600">Send messages instantly with our optimized infrastructure. Built for scale with persistent sessions and intelligent rate limiting.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Pricing Section */}
+        <section id="pricing" className="py-20 bg-white">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center mb-16">
+              <h2 className="text-3xl md:text-4xl font-bold text-slate-900 mb-4">Simple, transparent pricing</h2>
+              <p className="text-xl text-slate-600">Choose the plan that's right for your business</p>
+              <div className="mt-4 inline-flex items-center bg-emerald-100 text-emerald-800 px-4 py-2 rounded-full text-sm font-medium">
+                ✅ Free 3-Day Trial Available
+              </div>
+            </div>
+            
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+              {/* Basic Plan */}
+              <div className="bg-white p-8 rounded-2xl border-2 border-slate-200 hover:border-blue-300 transition-all duration-300 shadow-sm hover:shadow-lg">
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold text-slate-900 mb-2">Basic</h3>
+                  <div className="mb-6">
+                    <span className="text-4xl font-bold text-slate-900">KES 500</span>
+                    <span className="text-slate-600">/month</span>
+                  </div>
+                  <div className="text-center mb-6">
+                    <div className="inline-flex items-center bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
+                      1 Instance
+                    </div>
+                  </div>
+                  <ul className="space-y-3 mb-8 text-left">
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      WhatsApp API Integration
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      QR Code Authentication
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      API Key Management
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      Basic Support
+                    </li>
+                  </ul>
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                    Start Free Trial
+                  </Button>
+                </div>
+              </div>
+
+              {/* Standard Plan */}
+              <div className="bg-white p-8 rounded-2xl border-2 border-blue-500 hover:border-blue-600 transition-all duration-300 shadow-lg hover:shadow-xl relative">
+                <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+                  <span className="bg-blue-600 text-white px-4 py-1 rounded-full text-sm font-medium">Most Popular</span>
+                </div>
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold text-slate-900 mb-2">Standard</h3>
+                  <div className="mb-6">
+                    <span className="text-4xl font-bold text-slate-900">KES 1000</span>
+                    <span className="text-slate-600">/month</span>
+                  </div>
+                  <div className="text-center mb-6">
+                    <div className="inline-flex items-center bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
+                      2 Instances
+                    </div>
+                  </div>
+                  <ul className="space-y-3 mb-8 text-left">
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      Everything in Basic
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      2 WhatsApp Instances
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      Priority Support
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      Advanced Analytics
+                    </li>
+                  </ul>
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                    Start Free Trial
+                  </Button>
+                </div>
+              </div>
+
+              {/* Quarterly Plan */}
+              <div className="bg-white p-8 rounded-2xl border-2 border-slate-200 hover:border-blue-300 transition-all duration-300 shadow-sm hover:shadow-lg">
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold text-slate-900 mb-2">Quarterly</h3>
+                  <div className="mb-6">
+                    <span className="text-4xl font-bold text-slate-900">KES 1500</span>
+                    <span className="text-slate-600">/3 months</span>
+                  </div>
+                  <div className="text-center mb-6">
+                    <div className="inline-flex items-center bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-sm">
+                      Save 50%
+                    </div>
+                  </div>
+                  <ul className="space-y-3 mb-8 text-left">
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      2 WhatsApp Instances
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      3 Months Coverage
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      Priority Support
+                    </li>
+                    <li className="flex items-center text-slate-700">
+                      <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0" />
+                      Cost Savings
+                    </li>
+                  </ul>
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700">
+                    Start Free Trial
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Extended Plans */}
+            <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto mt-12">
+              {/* 6 Months Plan */}
+              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-8 rounded-2xl border border-blue-200 shadow-sm">
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold text-slate-900 mb-2">Semi-Annual</h3>
+                  <div className="mb-6">
+                    <span className="text-4xl font-bold text-slate-900">KES 3000</span>
+                    <span className="text-slate-600">/6 months</span>
+                  </div>
+                  <div className="text-center mb-6">
+                    <div className="inline-flex items-center bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm">
+                      2 Instances • 6 Months
+                    </div>
+                  </div>
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700 mb-4">
+                    Start Free Trial
+                  </Button>
+                  <p className="text-sm text-slate-600">Best value for growing businesses</p>
+                </div>
+              </div>
+
+              {/* Annual Plan */}
+              <div className="bg-gradient-to-br from-emerald-50 to-green-50 p-8 rounded-2xl border border-emerald-200 shadow-sm">
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold text-slate-900 mb-2">Annual</h3>
+                  <div className="mb-6">
+                    <span className="text-4xl font-bold text-slate-900">KES 6000</span>
+                    <span className="text-slate-600">/year</span>
+                  </div>
+                  <div className="text-center mb-6">
+                    <div className="inline-flex items-center bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-sm">
+                      2 Instances • 1 Year • Best Deal
+                    </div>
+                  </div>
+                  <Button className="w-full bg-emerald-600 hover:bg-emerald-700 mb-4">
+                    Start Free Trial
+                  </Button>
+                  <p className="text-sm text-slate-600">Maximum savings for long-term users</p>
+                </div>
               </div>
             </div>
           </div>
@@ -171,7 +343,7 @@ export default function Landing() {
                 <pre className="text-slate-300 overflow-x-auto"><code>{`{
   "apiKey": "your-api-key-here",
   "to": "+1234567890",
-  "message": "Hello from Nutter API!"
+  "message": "Hello from CYBERX API!"
 }`}</code></pre>
                 <div className="mt-4 pt-4 border-t border-slate-700">
                   <span className="text-slate-400">Response:</span>
@@ -195,7 +367,7 @@ export default function Landing() {
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <Phone className="w-5 h-5 text-white" />
                 </div>
-                <span className="text-xl font-bold text-slate-900">Nutter API</span>
+                <span className="text-xl font-bold text-slate-900">CYBERX API</span>
               </div>
               <p className="text-slate-600 text-sm">The simplest way to integrate WhatsApp messaging into your applications.</p>
             </div>
@@ -232,7 +404,7 @@ export default function Landing() {
           
           <div className="border-t border-slate-200 pt-8 mt-8">
             <div className="flex flex-col md:flex-row justify-between items-center">
-              <p className="text-sm text-slate-500">© 2024 Nutter API. All rights reserved.</p>
+              <p className="text-sm text-slate-500">© 2024 CYBERX API. All rights reserved.</p>
               <div className="flex items-center space-x-6 mt-4 md:mt-0">
                 <a href="#" className="text-slate-400 hover:text-slate-600">
                   <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">

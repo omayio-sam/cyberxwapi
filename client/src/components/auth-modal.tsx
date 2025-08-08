@@ -75,8 +75,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           </DialogTitle>
           <p className="text-center text-slate-600">
             {mode === 'login' 
-              ? 'Sign in to your Nutter API account' 
-              : 'Create your Nutter API account'
+              ? 'Sign in to your CYBERX API account' 
+              : 'Create your CYBERX API account'
             }
           </p>
         </DialogHeader>
