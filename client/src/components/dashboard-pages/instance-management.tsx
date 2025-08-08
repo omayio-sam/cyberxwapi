@@ -302,7 +302,7 @@ export function InstanceManagementPage() {
                   {instances.map((instance) => (
                     <TableRow key={instance.id} className="border-none hover:bg-muted/50">
                       <TableCell className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
-                        {instance.instanceId}
+                        {instance.instanceId?.startsWith('#') ? instance.instanceId : `#${instance.instanceId}`}
                       </TableCell>
                       <TableCell className="text-foreground">
                         <div className="flex items-center space-x-2">

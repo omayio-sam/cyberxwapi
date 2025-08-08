@@ -305,6 +305,7 @@ class WhatsAppService {
     console.log('Send message - session exists:', !!session);
     console.log('Send message - socket exists:', !!session?.socket);
     console.log('Send message - isConnected:', session?.isConnected);
+    console.log('Send message - attempting for userId:', userId, 'to:', to);
     
     if (!session || !session.socket || !session.isConnected) {
       // Update database status to reflect actual disconnection
@@ -313,18 +314,30 @@ class WhatsAppService {
         console.log('Updating database to reflect disconnected status');
         await storage.updateInstance(dbSession._id, { isConnected: false });
       }
+      console.log('WhatsApp session not connected for userId:', userId);
+      console.log('Available sessions:', Array.from(this.sessions.keys()));
       throw new Error('WhatsApp session not connected');
     }
 
     try {
-      // Format phone number for WhatsApp
+      // Format phone number for WhatsApp (international format)
       let formattedNumber = to.replace(/\D/g, '');
-      if (!formattedNumber.startsWith('1') && formattedNumber.length === 10) {
-        formattedNumber = '1' + formattedNumber;
+      
+      // If number starts with '0', remove it and add country code
+      if (formattedNumber.startsWith('0')) {
+        formattedNumber = formattedNumber.substring(1);
       }
+      
+      // Add country code if not present
+      if (!formattedNumber.startsWith('254') && formattedNumber.length === 9) {
+        formattedNumber = '254' + formattedNumber;
+      }
+      
       const jid = `${formattedNumber}@s.whatsapp.net`;
 
+      console.log('Sending message to JID:', jid, 'with message:', message);
       const sentMessage = await session.socket.sendMessage(jid, { text: message });
+      console.log('Message sent successfully, messageId:', sentMessage?.key?.id);
       
       return {
         messageId: sentMessage?.key?.id || 'unknown',
