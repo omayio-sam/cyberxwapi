@@ -554,7 +554,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader('Content-Type', 'application/json');
       res.status(500).json({
         success: false,
-        error: 'Failed to send message: ' + error.message
+        error: 'Failed to send message: ' + (error instanceof Error ? error.message : 'Unknown error')
       });
     }
   });
