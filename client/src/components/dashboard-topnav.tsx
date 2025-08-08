@@ -72,7 +72,7 @@ export function DashboardTopNav({
   };
 
   return (
-    <header className="bg-white border-b border-slate-200 shadow-sm z-20 relative">
+    <header className="bg-card border-b border-border shadow-sm z-20 relative">
       <div className="flex items-center justify-between px-4 py-3 lg:px-6">
 
         {/* Right side - User profile and actions */}
@@ -83,19 +83,19 @@ export function DashboardTopNav({
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex items-center space-x-3 px-3 py-2 h-auto">
                 <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center">
-                    <span className="text-sm font-medium text-slate-700">
+                  <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center">
+                    <span className="text-sm font-medium text-muted-foreground">
                       {getInitials(user.email)}
                     </span>
                   </div>
                   <div className="hidden sm:block text-left">
-                    <p className="text-sm font-medium text-slate-900 truncate max-w-32">
+                    <p className="text-sm font-medium text-foreground truncate max-w-32">
                       {user.email}
                     </p>
-                    <p className="text-xs text-slate-500">{getSubscriptionText()}</p>
+                    <p className="text-xs text-muted-foreground">{getSubscriptionText()}</p>
                   </div>
                 </div>
-                <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
+                <ChevronDown className="w-4 h-4 text-muted-foreground hidden sm:block" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
