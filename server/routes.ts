@@ -267,8 +267,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // WhatsApp routes (now require subscription)
   app.post('/api/whatsapp/generate-qr', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
+    const subscription = (req as any).subscription;
     
     try {
+      // Check instance limits for trial users
+      if (subscription.status === 'trial') {
+        const instanceCount = await storage.getInstanceCountByUserId(authReq.user.userId);
+        if (instanceCount >= 1) {
+          return res.status(400).json({ 
+            message: 'Free trial users are limited to one WhatsApp instance. Upgrade to a paid plan for multiple instances.',
+            limitReached: true 
+          });
+        }
+      }
+
       const qrCode = await whatsappService.initializeSession(authReq.user.userId);
       res.json({ qrCode });
     } catch (error) {
@@ -362,6 +374,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Message history fetch error:', error);
       res.status(500).json({ message: 'Failed to fetch message history' });
+    }
+  });
+
+  // Trial route for free trial users to start their 3-day trial
+  app.post('/api/whatsapp/start-free-trial', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { phoneNumber } = req.body;
+    
+    try {
+      if (!phoneNumber) {
+        return res.status(400).json({ message: 'Phone number is required for trial registration' });
+      }
+
+      // Check if phone number has already used free trial
+      const hasUsedTrial = await storage.checkFreeTrialUsed(phoneNumber);
+      if (hasUsedTrial) {
+        return res.status(403).json({ 
+          message: 'This phone number has already used the free trial. Please choose a paid plan.' 
+        });
+      }
+
+      // Check if user already has a subscription
+      const existingSubscription = await storage.getSubscriptionByUserId(authReq.user.userId);
+      if (existingSubscription) {
+        return res.status(400).json({ 
+          message: 'You already have an active subscription.' 
+        });
+      }
+
+      // Create trial subscription
+      const trialPlan = {
+        name: 'Free Trial',
+        price: 0,
+        instances: 1,
+        duration: 3,
+        features: ['WhatsApp API Integration', 'QR Code Authentication', '3-Day Trial']
+      };
+
+      const subscription = await storage.createSubscription({
+        userId: authReq.user.userId,
+        plan: trialPlan,
+        status: 'trial',
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000), // 3 days
+      });
+
+      // Create instance for trial user
+      const instanceId = `trial_instance_${authReq.user.userId}_${Date.now()}`;
+      await storage.createInstance({ 
+        userId: authReq.user.userId, 
+        instanceId
+      });
+
+      // Generate API key for the trial user
+      const { key, hash, prefix } = AuthService.generateApiKey();
+      await storage.createApiKey({
+        userId: authReq.user.userId,
+        keyHash: hash,
+        keyPrefix: prefix,
+      });
+
+      // Record free trial usage
+      await storage.recordFreeTrialUsage(phoneNumber, authReq.user.userId);
+
+      res.json({
+        success: true,
+        message: 'Free trial started successfully! You can now generate QR code to connect WhatsApp.',
+        subscription: {
+          plan: trialPlan.name,
+          status: 'trial',
+          endDate: subscription.endDate
+        },
+        apiKey: key
+      });
+
+    } catch (error) {
+      console.error('Free trial start error:', error);
+      res.status(500).json({ message: 'Failed to start free trial' });
     }
   });
 
@@ -538,11 +628,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
 
           // Auto-create an instance and API key for the new subscriber
-          const instanceId = `instance_${payment.userId}_${Date.now()}`;
-          await storage.createInstance({ 
-            userId: payment.userId, 
-            instanceId
-          });
+          // For trial users, only create one instance. For paid users, respect their plan limit.
+          const existingInstanceCount = await storage.getInstanceCountByUserId(payment.userId);
+          const maxInstances = planDetails.instances;
+          
+          if (existingInstanceCount < maxInstances) {
+            const instanceId = `instance_${payment.userId}_${Date.now()}`;
+            await storage.createInstance({ 
+              userId: payment.userId, 
+              instanceId
+            });
+          }
           
           // Generate API key for the user
           const { key, hash, prefix } = AuthService.generateApiKey();

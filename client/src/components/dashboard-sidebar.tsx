@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { 
   PlayCircle, 
   Key, 
@@ -6,30 +5,12 @@ import {
   Settings, 
   Webhook, 
   Phone,
-  LogOut,
   Home,
-  BarChart3,
-  Smartphone,
-  ArrowLeft,
-  CheckCircle,
-  XCircle,
-  Clock,
-  RotateCcw,
-  ExternalLink
+  BarChart3
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-interface WhatsAppInstance {
-  id: string;
-  instanceId: string;
-  phoneNumber: string;
-  status: 'connected' | 'disconnected' | 'pending';
-  lastConnected?: string;
-  canReconnect?: boolean;
-}
 
 interface DashboardSidebarProps {
   currentPage: string;
@@ -47,84 +28,6 @@ const sidebarItems = [
 ];
 
 export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebarProps) {
-
-  // Generate random instance ID
-  const generateInstanceId = () => {
-    const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    let result = '#';
-    for (let i = 0; i < 6; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-  };
-
-  // Mock WhatsApp instances data - in real app, this would come from API
-  const mockInstances: WhatsAppInstance[] = [
-    {
-      id: '1',
-      instanceId: '#A7B2C9',
-      phoneNumber: '+254712345678',
-      status: 'connected',
-      lastConnected: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-      canReconnect: true
-    },
-    {
-      id: '2',
-      instanceId: '#X9Y4Z1',
-      phoneNumber: '+254798765432',
-      status: 'disconnected',
-      lastConnected: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-      canReconnect: true
-    }
-  ];
-
-  const { data: instances = mockInstances } = useQuery<WhatsAppInstance[]>({
-    queryKey: ['/api/whatsapp/instances'],
-    initialData: mockInstances,
-  });
-
-  const getStatusBadge = (status: WhatsAppInstance['status']) => {
-    switch (status) {
-      case 'connected':
-        return (
-          <Badge className="bg-green-100 text-green-800 text-xs">
-            <CheckCircle className="w-3 h-3 mr-1" />
-            Connected
-          </Badge>
-        );
-      case 'disconnected':
-        return (
-          <Badge variant="destructive" className="text-xs">
-            <XCircle className="w-3 h-3 mr-1" />
-            Disconnected
-          </Badge>
-        );
-      case 'pending':
-        return (
-          <Badge variant="secondary" className="text-xs">
-            <Clock className="w-3 h-3 mr-1" />
-            Pending
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="outline" className="text-xs">
-            {status}
-          </Badge>
-        );
-    }
-  };
-
-  const handleManageInstance = (instanceId: string) => {
-    // Navigate to instance management page
-    onPageChange('instance-management');
-  };
-
-  const handleReconnectQR = (instanceId: string) => {
-    // Handle QR code reconnection - especially for free trial users
-    console.log('Reconnecting QR for instance:', instanceId);
-    // This would trigger QR code generation for the instance
-  };
 
   const SidebarContent = () => (
     <>
@@ -166,83 +69,6 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
           </ul>
         </div>
 
-        {/* Instances Section */}
-        <div>
-          <div className="flex items-center space-x-2 mb-3 px-2">
-            <Smartphone className="w-4 h-4 text-slate-500" />
-            <h3 className="text-sm font-semibold text-slate-700">WhatsApp Instances</h3>
-          </div>
-          
-          <Card className="bg-slate-50 border border-slate-200">
-            <CardContent className="p-3">
-              {instances.length === 0 ? (
-                <div className="text-center py-4">
-                  <Smartphone className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs text-slate-500">No instances connected</p>
-                  <Button size="sm" className="mt-2 text-xs">
-                    Connect WhatsApp
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {instances.map((instance) => (
-                    <div key={instance.id} className="bg-white rounded-lg p-3 border border-slate-100">
-                      {/* Instance Header */}
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center space-x-2">
-                          <span className="text-xs font-mono text-slate-600 bg-slate-100 px-2 py-1 rounded">
-                            {instance.instanceId}
-                          </span>
-                          {getStatusBadge(instance.status)}
-                        </div>
-                      </div>
-                      
-                      {/* Instance Details Table */}
-                      <div className="text-xs space-y-1">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Phone:</span>
-                          <span className="font-medium text-slate-700">{instance.phoneNumber}</span>
-                        </div>
-                        {instance.lastConnected && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Last:</span>
-                            <span className="text-slate-600">
-                              {new Date(instance.lastConnected).toLocaleTimeString()}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      
-                      {/* Action Buttons */}
-                      <div className="flex space-x-2 mt-3">
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="flex-1 text-xs h-7"
-                          onClick={() => handleManageInstance(instance.id)}
-                        >
-                          <ExternalLink className="w-3 h-3 mr-1" />
-                          Manage
-                        </Button>
-                        {instance.status !== 'connected' && instance.canReconnect && (
-                          <Button 
-                            size="sm" 
-                            variant="outline" 
-                            className="flex-1 text-xs h-7"
-                            onClick={() => handleReconnectQR(instance.id)}
-                          >
-                            <RotateCcw className="w-3 h-3 mr-1" />
-                            Reconnect
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
       </nav>
 
     </>

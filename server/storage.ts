@@ -21,6 +21,7 @@ export interface IStorage {
   // Instance methods
   getInstanceByUserId(userId: string): Promise<InstanceType | undefined>;
   getInstancesByUserId(userId: string): Promise<InstanceType[]>;
+  getInstanceCountByUserId(userId: string): Promise<number>;
   getInstanceById(instanceId: string): Promise<InstanceType | undefined>;
   createInstance(instanceData: { userId: string; instanceId: string }): Promise<InstanceType>;
   updateInstance(instanceId: string, updates: Partial<InstanceType>): Promise<InstanceType | undefined>;
@@ -186,6 +187,15 @@ export class SaaSStorage implements IStorage {
     } catch (error) {
       console.error('Error fetching instance:', error);
       return undefined;
+    }
+  }
+
+  async getInstanceCountByUserId(userId: string): Promise<number> {
+    try {
+      return await Instance.countDocuments({ userId, status: { $ne: 'expired' } });
+    } catch (error) {
+      console.error('Error counting instances:', error);
+      return 0;
     }
   }
 
