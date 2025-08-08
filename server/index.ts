@@ -3,6 +3,7 @@ import cookieParser from "cookie-parser";
 import { connectDB } from "./db";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { whatsappService } from "./services/whatsapp";
 
 const app = express();
 app.use(express.json());
@@ -42,6 +43,10 @@ app.use((req, res, next) => {
 (async () => {
   // Connect to MongoDB
   await connectDB();
+  
+  // Initialize WhatsApp service to restore sessions
+  console.log('Initializing WhatsApp service...');
+  await whatsappService.initialize();
   
   const server = await registerRoutes(app);
 

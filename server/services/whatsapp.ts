@@ -33,6 +33,43 @@ interface WhatsAppSession {
 
 class WhatsAppService {
   private sessions: Map<string, WhatsAppSession> = new Map();
+  private initialized = false;
+
+  async initialize() {
+    if (this.initialized) return;
+    
+    console.log('Initializing WhatsApp service...');
+    
+    // Get all connected sessions from database
+    try {
+      const connectedInstances = await storage.getAllConnectedInstances();
+      console.log(`Found ${connectedInstances.length} connected instances in database`);
+      
+      for (const instance of connectedInstances) {
+        const sessionPath = this.getSessionPath(instance.userId);
+        
+        // Check if session files exist
+        if (fs.existsSync(sessionPath)) {
+          console.log(`Attempting to restore session for user ${instance.userId}`);
+          try {
+            // Try to restore the session
+            await this.restoreSession(instance.userId);
+          } catch (error) {
+            console.log(`Failed to restore session for ${instance.userId}, marking as disconnected`);
+            await storage.updateInstance(instance._id, { isConnected: false });
+          }
+        } else {
+          console.log(`No session files found for ${instance.userId}, marking as disconnected`);
+          await storage.updateInstance(instance._id, { isConnected: false });
+        }
+      }
+    } catch (error) {
+      console.error('Error during WhatsApp service initialization:', error);
+    }
+    
+    this.initialized = true;
+    console.log('WhatsApp service initialization complete');
+  }
 
   private getSessionPath(userId: string): string {
     const sessionsDir = path.join(process.cwd(), 'sessions');
@@ -42,7 +79,29 @@ class WhatsAppService {
     return path.join(sessionsDir, `session_${userId}`);
   }
 
+  private async restoreSession(userId: string): Promise<void> {
+    const sessionPath = this.getSessionPath(userId);
+    const { state } = await useMultiFileAuthState(sessionPath);
+    
+    // Check if we have valid credentials
+    if (!state.creds || !state.creds.me) {
+      throw new Error('No valid credentials found');
+    }
+    
+    // Don't actually connect the socket here, just mark that session exists
+    this.sessions.set(userId, {
+      socket: null,
+      qr: null,
+      isConnected: false,
+      phoneNumber: state.creds.me.id?.split(':')[0] || null
+    });
+    
+    console.log(`Session restored for user ${userId}`);
+  }
+
   async initializeSession(userId: string): Promise<string | null> {
+    // Ensure service is initialized
+    await this.initialize();
     try {
       const sessionPath = this.getSessionPath(userId);
       const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
@@ -144,6 +203,9 @@ class WhatsAppService {
   }
 
   async sendMessage(userId: string, to: string, message: string): Promise<{ messageId: string; success: boolean }> {
+    // Ensure service is initialized
+    await this.initialize();
+    
     const session = this.sessions.get(userId);
     console.log('Send message - session exists:', !!session);
     console.log('Send message - socket exists:', !!session?.socket);
@@ -193,6 +255,8 @@ class WhatsAppService {
     phoneNumber: string | null;
     qrCode: string | null;
   }> {
+    // Ensure service is initialized
+    await this.initialize();
     const dbSession = await storage.getInstanceByUserId(userId);
     const memorySession = this.sessions.get(userId);
 
