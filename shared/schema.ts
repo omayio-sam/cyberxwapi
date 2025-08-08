@@ -95,6 +95,15 @@ const messageHistorySchema = new mongoose.Schema({
   timestamps: true,
 });
 
+// Free Trial Usage Schema
+const freeTrialUsageSchema = new mongoose.Schema({
+  phoneNumber: { type: String, required: true, unique: true },
+  usedAt: { type: Date, default: Date.now },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+}, {
+  timestamps: true,
+});
+
 // Webhook Log Schema
 const webhookLogSchema = new mongoose.Schema({
   instanceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Instance', required: true },
@@ -115,6 +124,7 @@ export const Instance = mongoose.model('Instance', instanceSchema);
 export const Subscription = mongoose.model('Subscription', subscriptionSchema);
 export const Payment = mongoose.model('Payment', paymentSchema);
 export const MessageHistory = mongoose.model('MessageHistory', messageHistorySchema);
+export const FreeTrialUsage = mongoose.model('FreeTrialUsage', freeTrialUsageSchema);
 export const WebhookLog = mongoose.model('WebhookLog', webhookLogSchema);
 
 // Types
@@ -208,6 +218,15 @@ export type MessageHistoryType = {
   errorMessage?: string;
   isBulk: boolean;
   bulkJobId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type FreeTrialUsageType = {
+  _id: string;
+  phoneNumber: string;
+  usedAt: Date;
+  userId?: string;
   createdAt: Date;
   updatedAt: Date;
 };

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { 
-  User, ApiKey, Instance, MessageHistory, Subscription, Payment,
-  type UserType, type ApiKeyType, type InstanceType, type MessageHistoryType, type SubscriptionType, type PaymentType
+  User, ApiKey, Instance, MessageHistory, Subscription, Payment, FreeTrialUsage,
+  type UserType, type ApiKeyType, type InstanceType, type MessageHistoryType, type SubscriptionType, type PaymentType, type FreeTrialUsageType
 } from "@shared/schema";
 
 export interface IStorage {
@@ -33,7 +33,12 @@ export interface IStorage {
   // Payment methods
   createPayment(paymentData: Partial<PaymentType>): Promise<PaymentType>;
   getPaymentById(paymentId: string): Promise<PaymentType | undefined>;
+  getPaymentByTransactionId(transactionId: string): Promise<PaymentType | undefined>;
   updatePayment(paymentId: string, updates: Partial<PaymentType>): Promise<PaymentType | undefined>;
+  
+  // Free trial methods
+  checkFreeTrialUsed(phoneNumber: string): Promise<boolean>;
+  recordFreeTrialUsage(phoneNumber: string, userId: string): Promise<FreeTrialUsageType>;
 
   // Message history methods
   createMessageHistory(messageData: {
@@ -287,6 +292,17 @@ export class SaaSStorage implements IStorage {
     }
   }
 
+  async getPaymentByTransactionId(transactionId: string): Promise<PaymentType | undefined> {
+    try {
+      const payment = await Payment.findOne({ transactionId });
+      if (!payment) return undefined;
+      return convertObjectId(payment.toObject());
+    } catch (error) {
+      console.error('Error fetching payment by transaction ID:', error);
+      return undefined;
+    }
+  }
+  
   async updatePayment(paymentId: string, updates: Partial<PaymentType>): Promise<PaymentType | undefined> {
     try {
       const payment = await Payment.findByIdAndUpdate(paymentId, updates, { new: true });
@@ -295,6 +311,27 @@ export class SaaSStorage implements IStorage {
     } catch (error) {
       console.error('Error updating payment:', error);
       return undefined;
+    }
+  }
+  
+  // Free trial methods
+  async checkFreeTrialUsed(phoneNumber: string): Promise<boolean> {
+    try {
+      const usage = await FreeTrialUsage.findOne({ phoneNumber });
+      return !!usage;
+    } catch (error) {
+      console.error('Error checking free trial usage:', error);
+      return false;
+    }
+  }
+  
+  async recordFreeTrialUsage(phoneNumber: string, userId: string): Promise<FreeTrialUsageType> {
+    try {
+      const usage = await FreeTrialUsage.create({ phoneNumber, userId });
+      return convertObjectId(usage.toObject());
+    } catch (error) {
+      console.error('Error recording free trial usage:', error);
+      throw error;
     }
   }
 

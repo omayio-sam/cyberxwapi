@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/hooks/use-auth';
+import { SubscriptionPlansModal } from './subscription-plans-modal';
 import { loginSchema, registerSchema } from '@shared/schema';
 import type { LoginRequest, RegisterRequest } from '@shared/schema';
 
@@ -21,6 +22,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showSubscriptionPlans, setShowSubscriptionPlans] = useState(false);
   const { login, register, isLoading } = useAuth();
 
   const loginForm = useForm<LoginRequest>({
@@ -52,7 +54,8 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const handleRegister = async (data: RegisterRequest) => {
     try {
       await register(data.email, data.password, data.confirmPassword);
-      onClose();
+      // Show subscription plans modal after successful registration
+      setShowSubscriptionPlans(true);
     } catch (error) {
       // Error is handled in the auth hook
     }
@@ -66,8 +69,19 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
     setShowConfirmPassword(false);
   };
 
+  const handleSubscriptionSuccess = () => {
+    setShowSubscriptionPlans(false);
+    onClose();
+  };
+
+  const handleSubscriptionClose = () => {
+    setShowSubscriptionPlans(false);
+    onClose();
+  };
+
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <>
+    <Dialog open={isOpen && !showSubscriptionPlans} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-center">
@@ -261,5 +275,12 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
         </div>
       </DialogContent>
     </Dialog>
+
+    <SubscriptionPlansModal
+      isOpen={showSubscriptionPlans}
+      onClose={handleSubscriptionClose}
+      onSuccess={handleSubscriptionSuccess}
+    />
+    </>
   );
 }

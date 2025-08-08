@@ -80,7 +80,7 @@ export default function Landing() {
                   size="lg"
                   className="bg-blue-600 hover:bg-blue-700 text-lg px-8 py-4"
                 >
-                  Start Free Trial
+                  Choose Package
                 </Button>
                 <Button 
                   variant="outline" 
@@ -175,7 +175,7 @@ export default function Landing() {
                     </li>
                   </ul>
                   <Button className="w-full bg-blue-600 hover:bg-blue-700">
-                    Start Free Trial
+                    Choose Package
                   </Button>
                 </div>
               </div>
@@ -215,7 +215,7 @@ export default function Landing() {
                     </li>
                   </ul>
                   <Button className="w-full bg-blue-600 hover:bg-blue-700">
-                    Start Free Trial
+                    Choose Package
                   </Button>
                 </div>
               </div>
@@ -252,7 +252,7 @@ export default function Landing() {
                     </li>
                   </ul>
                   <Button className="w-full bg-blue-600 hover:bg-blue-700">
-                    Start Free Trial
+                    Choose Package
                   </Button>
                 </div>
               </div>
@@ -274,7 +274,7 @@ export default function Landing() {
                     </div>
                   </div>
                   <Button className="w-full bg-blue-600 hover:bg-blue-700 mb-4">
-                    Start Free Trial
+                    Choose Package
                   </Button>
                   <p className="text-sm text-slate-600">Best value for growing businesses</p>
                 </div>
@@ -294,7 +294,7 @@ export default function Landing() {
                     </div>
                   </div>
                   <Button className="w-full bg-emerald-600 hover:bg-emerald-700 mb-4">
-                    Start Free Trial
+                    Choose Package
                   </Button>
                   <p className="text-sm text-slate-600">Maximum savings for long-term users</p>
                 </div>

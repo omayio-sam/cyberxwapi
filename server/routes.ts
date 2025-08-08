@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { AuthService } from "./services/auth";
 import { whatsappService } from "./services/whatsapp";
+import { darajaService } from "./services/daraja";
 import { authenticateToken, authenticateApiKey, AuthenticatedRequest } from "./middleware/auth";
 import { generalRateLimit, authRateLimit, apiRateLimit } from "./middleware/rateLimit";
 import { 
@@ -12,8 +13,52 @@ import {
   sendMessageSchema,
   type LoginRequest,
   type RegisterRequest,
-  type SendMessageRequest
+  type SendMessageRequest,
+  mpesaPaymentSchema,
+  type MpesaPaymentRequest
 } from "@shared/schema";
+
+// Helper function to get plan details
+function getPlanDetails(planName: string) {
+  const plans: Record<string, { name: string; price: number; instances: number; duration: number; features: string[] }> = {
+    'Basic': {
+      name: 'Basic',
+      price: 500,
+      instances: 1,
+      duration: 30,
+      features: ['WhatsApp API Integration', 'QR Code Authentication', 'API Key Management', 'Basic Support']
+    },
+    'Standard': {
+      name: 'Standard',
+      price: 1000,
+      instances: 2,
+      duration: 30,
+      features: ['Everything in Basic', '2 WhatsApp Instances', 'Priority Support', 'Advanced Analytics']
+    },
+    'Quarterly': {
+      name: 'Quarterly',
+      price: 1500,
+      instances: 2,
+      duration: 90,
+      features: ['2 WhatsApp Instances', '3 Months Coverage', 'Priority Support', 'Cost Savings']
+    },
+    'Semi-Annual': {
+      name: 'Semi-Annual',
+      price: 3000,
+      instances: 2,
+      duration: 180,
+      features: ['2 WhatsApp Instances', '6 Months Coverage', 'Priority Support', 'Best Value']
+    },
+    'Annual': {
+      name: 'Annual',
+      price: 6000,
+      instances: 2,
+      duration: 365,
+      features: ['2 WhatsApp Instances', '1 Year Coverage', 'Priority Support', 'Maximum Savings']
+    }
+  };
+  return plans[planName] || null;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Apply general rate limiting to all routes
@@ -37,34 +82,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: hashedPassword,
       });
 
-      // Generate API key for the user
-      const { key, hash, prefix } = AuthService.generateApiKey();
-      await storage.createApiKey({
-        userId: user._id,
-        keyHash: hash,
-        keyPrefix: prefix,
-      });
+      // Don't auto-generate API key - user must have valid subscription first
 
-      // Auto-create an instance for the new user (SaaS requirement)
-      const instanceId = `instance_${user._id}_${Date.now()}`;
-      await storage.createInstance({ 
-        userId: user._id, 
-        instanceId 
-      });
-      
-      // Create a trial subscription for the new user
-      await storage.createSubscription({
-        userId: user._id,
-        plan: {
-          name: 'Free Trial',
-          price: 0,
-          instances: 1,
-          duration: 3, // 3 days trial
-          features: ['WhatsApp API', 'QR Code Authentication', 'Basic Support']
-        },
-        status: 'trial',
-        endDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) // 3 days from now
-      });
+      // Don't auto-create instances or subscriptions - user must choose a plan first
 
       // Generate JWT tokens
       const tokens = AuthService.generateTokens(user);
@@ -89,7 +109,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           id: user._id,
           email: user.email,
         },
-        apiKey: key, // Only send the actual key on registration
+        message: 'Registration successful. Please choose a subscription plan to get started.',
       });
     } catch (error) {
       console.error('Registration error:', error);
@@ -202,8 +222,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // WhatsApp routes
-  app.post('/api/whatsapp/generate-qr', authenticateToken, async (req, res) => {
+  // Middleware to check subscription status
+  const checkSubscription = async (req: any, res: any, next: any) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      const subscription = await storage.getSubscriptionByUserId(authReq.user.userId);
+      
+      if (!subscription) {
+        return res.status(403).json({ 
+          message: 'No active subscription found. Please choose a subscription plan.',
+          requiresPayment: true 
+        });
+      }
+      
+      // Check if subscription has expired
+      if (subscription.endDate && new Date() > new Date(subscription.endDate)) {
+        return res.status(403).json({ 
+          message: 'Your subscription has expired. Please renew your plan.',
+          requiresPayment: true 
+        });
+      }
+      
+      // For trial subscriptions, check if they're still within 3 days
+      if (subscription.status === 'trial') {
+        const trialEndDate = new Date(subscription.startDate.getTime() + 3 * 24 * 60 * 60 * 1000);
+        if (new Date() > trialEndDate) {
+          await storage.updateSubscription(subscription._id, { status: 'expired' });
+          return res.status(403).json({ 
+            message: 'Your free trial has expired. Please choose a paid plan to continue.',
+            requiresPayment: true 
+          });
+        }
+      }
+      
+      req.subscription = subscription;
+      next();
+    } catch (error) {
+      console.error('Subscription check error:', error);
+      res.status(500).json({ message: 'Failed to verify subscription' });
+    }
+  };
+
+  // WhatsApp routes (now require subscription)
+  app.post('/api/whatsapp/generate-qr', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
@@ -215,7 +277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/whatsapp/status', authenticateToken, async (req, res) => {
+  app.get('/api/whatsapp/status', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
@@ -227,7 +289,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/whatsapp/disconnect', authenticateToken, async (req, res) => {
+  app.post('/api/whatsapp/disconnect', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
@@ -239,8 +301,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // API Key management
-  app.get('/api/user/api-keys', authenticateToken, async (req, res) => {
+  // API Key management (requires subscription)
+  app.get('/api/user/api-keys', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
@@ -264,7 +326,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/user/regenerate-api-key', authenticateToken, async (req, res) => {
+  app.post('/api/user/regenerate-api-key', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
@@ -300,6 +362,217 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Message history fetch error:', error);
       res.status(500).json({ message: 'Failed to fetch message history' });
+    }
+  });
+
+  // Payment routes
+  app.post('/api/payments/initiate-mpesa', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      const validatedData = mpesaPaymentSchema.parse(req.body) as MpesaPaymentRequest;
+
+      // Check if phone number has already used free trial
+      const hasUsedTrial = await storage.checkFreeTrialUsed(validatedData.phoneNumber);
+      
+      // Create payment record
+      const payment = await storage.createPayment({
+        userId: authReq.user.userId,
+        amount: validatedData.amount,
+        phoneNumber: validatedData.phoneNumber,
+        paymentMethod: 'mpesa',
+        status: 'pending',
+        metadata: {
+          planName: validatedData.planName,
+          hasUsedTrial
+        }
+      });
+
+      // Initiate STK push
+      const callbackUrl = `${req.protocol}://${req.get('host')}/api/payments/mpesa-callback`;
+      const stkResult = await darajaService.initiateSTKPush({
+        phoneNumber: validatedData.phoneNumber,
+        amount: validatedData.amount,
+        accountReference: payment._id,
+        transactionDesc: `Payment for ${validatedData.planName} plan`,
+        callbackUrl
+      });
+
+      // Update payment with transaction details
+      await storage.updatePayment(payment._id, {
+        transactionId: stkResult.CheckoutRequestID,
+        metadata: {
+          ...payment.metadata,
+          merchantRequestID: stkResult.MerchantRequestID,
+          checkoutRequestID: stkResult.CheckoutRequestID
+        }
+      });
+
+      res.json({
+        success: true,
+        checkoutRequestID: stkResult.CheckoutRequestID,
+        message: 'STK push initiated successfully'
+      });
+
+    } catch (error) {
+      console.error('M-Pesa initiation error:', error);
+      if (error instanceof Error) {
+        res.status(400).json({ message: error.message });
+      } else {
+        res.status(500).json({ message: 'Failed to initiate M-Pesa payment' });
+      }
+    }
+  });
+
+  app.get('/api/payments/status/:checkoutRequestID', authenticateToken, async (req, res) => {
+    const { checkoutRequestID } = req.params;
+    
+    try {
+      const payment = await storage.getPaymentByTransactionId(checkoutRequestID);
+      if (!payment) {
+        return res.status(404).json({ 
+          status: 'not_found', 
+          message: 'Payment not found' 
+        });
+      }
+
+      // If payment is already completed, return status
+      if (payment.status === 'success' || payment.status === 'failed') {
+        return res.json({
+          status: payment.status,
+          message: payment.status === 'success' ? 'Payment completed' : payment.failureReason
+        });
+      }
+
+      // Query M-Pesa API for current status
+      try {
+        const stkResult = await darajaService.querySTKStatus({ checkoutRequestID });
+        
+        let status = 'pending';
+        let message = 'Payment is still pending';
+        
+        if (stkResult.ResultCode === '0') {
+          status = 'success';
+          message = 'Payment completed successfully';
+          
+          // Update payment status
+          await storage.updatePayment(payment._id, {
+            status: 'success',
+            mpesaReceiptNumber: stkResult.ResultDesc || ''
+          });
+          
+        } else if (stkResult.ResultCode && stkResult.ResultCode !== '0') {
+          status = 'failed';
+          message = stkResult.ResultDesc || 'Payment failed';
+          
+          // Update payment status
+          await storage.updatePayment(payment._id, {
+            status: 'failed',
+            failureReason: message
+          });
+        }
+
+        res.json({ status, message });
+        
+      } catch (stkError) {
+        // STK query failed, but payment record exists
+        res.json({
+          status: 'pending',
+          message: 'Payment is being processed'
+        });
+      }
+
+    } catch (error) {
+      console.error('Payment status check error:', error);
+      res.status(500).json({ 
+        status: 'error', 
+        message: 'Failed to check payment status' 
+      });
+    }
+  });
+
+  // M-Pesa callback endpoint
+  app.post('/api/payments/mpesa-callback', async (req, res) => {
+    try {
+      console.log('M-Pesa callback received:', JSON.stringify(req.body, null, 2));
+      
+      const { stkCallback } = req.body;
+      if (!stkCallback) {
+        return res.status(400).json({ message: 'Invalid callback format' });
+      }
+
+      const checkoutRequestID = stkCallback.CheckoutRequestID;
+      const resultCode = stkCallback.ResultCode;
+      const resultDesc = stkCallback.ResultDesc;
+
+      // Find payment by transaction ID
+      const payment = await storage.getPaymentByTransactionId(checkoutRequestID);
+      if (!payment) {
+        console.log('Payment not found for CheckoutRequestID:', checkoutRequestID);
+        return res.status(404).json({ message: 'Payment not found' });
+      }
+
+      if (resultCode === 0) {
+        // Payment successful
+        const callbackMetadata = stkCallback.CallbackMetadata;
+        const mpesaReceiptNumber = callbackMetadata?.Item?.find(
+          (item: any) => item.Name === 'MpesaReceiptNumber'
+        )?.Value || '';
+
+        // Update payment status
+        await storage.updatePayment(payment._id, {
+          status: 'success',
+          mpesaReceiptNumber
+        });
+
+        // Create/update subscription
+        const planDetails = getPlanDetails(payment.metadata?.planName || '');
+        if (planDetails) {
+          const subscription = await storage.createSubscription({
+            userId: payment.userId,
+            plan: planDetails,
+            status: 'active',
+            startDate: new Date(),
+            endDate: new Date(Date.now() + planDetails.duration * 24 * 60 * 60 * 1000),
+            paymentId: payment._id
+          });
+
+          // Auto-create an instance and API key for the new subscriber
+          const instanceId = `instance_${payment.userId}_${Date.now()}`;
+          await storage.createInstance({ 
+            userId: payment.userId, 
+            instanceId
+          });
+          
+          // Generate API key for the user
+          const { key, hash, prefix } = AuthService.generateApiKey();
+          await storage.createApiKey({
+            userId: payment.userId,
+            keyHash: hash,
+            keyPrefix: prefix,
+          });
+
+          console.log('Subscription created with instance and API key:', subscription._id);
+        }
+
+        // Record free trial usage if applicable
+        if (!payment.metadata?.hasUsedTrial) {
+          await storage.recordFreeTrialUsage(payment.phoneNumber, payment.userId);
+        }
+
+      } else {
+        // Payment failed
+        await storage.updatePayment(payment._id, {
+          status: 'failed',
+          failureReason: resultDesc || 'Payment failed'
+        });
+      }
+
+      res.status(200).json({ message: 'Callback processed successfully' });
+      
+    } catch (error) {
+      console.error('M-Pesa callback processing error:', error);
+      res.status(500).json({ message: 'Failed to process callback' });
     }
   });
 
