@@ -29,6 +29,7 @@ const apiKeySchema = new mongoose.Schema({
 const instanceSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   instanceId: { type: String, required: true, unique: true },
+  sequentialNumber: { type: Number, unique: true }, // Sequential numbering: 1, 2, 3, etc.
   phoneNumber: { type: String },
   isConnected: { type: Boolean, default: false },
   sessionData: { type: mongoose.Schema.Types.Mixed },
@@ -178,6 +179,7 @@ export type InstanceType = {
   _id: string;
   userId: string;
   instanceId: string;
+  sequentialNumber?: number;
   phoneNumber?: string;
   isConnected: boolean;
   sessionData?: any;

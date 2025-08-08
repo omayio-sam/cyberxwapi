@@ -26,6 +26,7 @@ import {
 interface WhatsAppInstance {
   id: string;
   instanceId: string;
+  sequentialNumber: number;
   phoneNumber: string;
   status: 'connected' | 'disconnected' | 'pending';
   lastConnected?: string;
@@ -221,7 +222,7 @@ export function InstanceManagementPage() {
               </div>
               <div className="text-center">
                 <p className="text-sm text-slate-600 mb-2">
-                  Instance: <span className="font-mono bg-slate-100 px-2 py-1 rounded">{selectedInstanceId}</span>
+                  Instance: <span className="font-mono bg-slate-100 px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.sequentialNumber || selectedInstanceId}</span>
                 </p>
                 <p className="text-xs text-slate-500">
                   Open WhatsApp on your phone, go to Settings → Linked Devices → Link a Device, and scan this QR code
@@ -302,7 +303,7 @@ export function InstanceManagementPage() {
                   {instances.map((instance) => (
                     <TableRow key={instance.id} className="border-none hover:bg-muted/50">
                       <TableCell className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
-                        {instance.instanceId?.startsWith('#') ? instance.instanceId : `#${instance.instanceId}`}
+                        {instance.sequentialNumber || instance.instanceId}
                       </TableCell>
                       <TableCell className="text-foreground">
                         <div className="flex items-center space-x-2">

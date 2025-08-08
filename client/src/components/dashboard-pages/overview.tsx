@@ -202,8 +202,8 @@ export function OverviewPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {recentMessages.map((message) => (
-                  <div key={message.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                {recentMessages.map((message, index) => (
+                  <div key={message.id || index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
                     <div className="flex-1">
                       <div className="flex items-center space-x-2">
                         <span className="text-sm font-medium text-slate-900">{message.recipient}</span>

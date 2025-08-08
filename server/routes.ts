@@ -379,6 +379,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return {
             id: instance._id,
             instanceId: instance.instanceId,
+            sequentialNumber: instance.sequentialNumber,
             phoneNumber: statusInfo.phoneNumber || 'Not connected',
             status: statusInfo.isConnected ? 'connected' : 'disconnected',
             lastConnected: statusInfo.isConnected ? new Date().toISOString() : undefined,

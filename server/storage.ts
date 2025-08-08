@@ -264,8 +264,13 @@ export class SaaSStorage implements IStorage {
 
   async createInstance(instanceData: { userId: string; instanceId: string }): Promise<InstanceType> {
     try {
+      // Get the next sequential number
+      const lastInstance = await Instance.findOne({}, {}, { sort: { sequentialNumber: -1 } });
+      const nextSequentialNumber = (lastInstance?.sequentialNumber || 0) + 1;
+      
       const instance = await Instance.create({
         ...instanceData,
+        sequentialNumber: nextSequentialNumber,
         status: 'inactive'
       });
       return convertObjectId(instance.toObject());
