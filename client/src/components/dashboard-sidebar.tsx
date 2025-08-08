@@ -144,7 +144,7 @@ export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, on
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 py-6 space-y-6">
+      <nav className="flex-1 px-4 py-6 space-y-6 overflow-y-auto">
         {/* Main Navigation */}
         <div>
           <ul className="space-y-2">
@@ -296,7 +296,7 @@ export function DashboardSidebar({ currentPage, onPageChange, user, onLogout, on
   return (
     <>
       {/* Sidebar - Always visible and stuck on all screen sizes */}
-      <div className="fixed inset-y-0 left-0 z-30 w-80 bg-white border-r border-slate-200 shadow-lg flex flex-col">
+      <div className="fixed inset-y-0 left-0 z-30 w-80 bg-white border-r border-slate-200 shadow-lg flex flex-col max-h-screen overflow-hidden">
         <SidebarContent />
       </div>
     </>
