@@ -222,18 +222,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Middleware to check subscription status
+  // Middleware to check subscription status or auto-create free trial
   const checkSubscription = async (req: any, res: any, next: any) => {
     const authReq = req as AuthenticatedRequest;
     
     try {
-      const subscription = await storage.getSubscriptionByUserId(authReq.user.userId);
+      let subscription = await storage.getSubscriptionByUserId(authReq.user.userId);
       
+      // If no subscription, auto-create a free trial for new users
       if (!subscription) {
-        return res.status(403).json({ 
-          message: 'No active subscription found. Please choose a subscription plan.',
-          requiresPayment: true 
+        console.log('No subscription found, creating auto trial for user:', authReq.user.userId);
+        
+        const trialPlan = {
+          name: 'Free Trial',
+          price: 0,
+          instances: 1,
+          duration: 3,
+          features: ['WhatsApp API Integration', 'QR Code Authentication', '3-Day Trial']
+        };
+
+        subscription = await storage.createSubscription({
+          userId: authReq.user.userId,
+          plan: trialPlan,
+          status: 'trial',
+          startDate: new Date(),
+          endDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000), // 3 days
         });
+
+        // Generate API key for the new trial user
+        const { key, hash, prefix } = AuthService.generateApiKey();
+        await storage.createApiKey({
+          userId: authReq.user.userId,
+          keyHash: hash,
+          keyPrefix: prefix,
+        });
+        
+        console.log('Auto-created trial subscription for user:', authReq.user.userId);
       }
       
       // Check if subscription has expired (but allow active and trial statuses)
@@ -343,6 +367,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId: authReq.user.userId, 
         instanceId
       });
+
+      console.log('Created new instance:', instanceId, 'for user:', authReq.user.userId);
 
       res.json({ 
         success: true, 
