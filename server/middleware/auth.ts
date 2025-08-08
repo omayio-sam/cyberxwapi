@@ -43,9 +43,29 @@ export async function authenticateApiKey(req: Request, res: Response, next: Next
 
   try {
     console.log('Authenticating API key:', apiKey.substring(0, 10) + '...');
-    const keyHash = AuthService.hashApiKey(apiKey);
-    console.log('Generated hash:', keyHash.substring(0, 10) + '...');
-    const apiKeyData = await storage.getApiKeyByHash(keyHash);
+    
+    // Try to find API key by comparing with stored hashes using bcrypt
+    const allApiKeys = await storage.getAllApiKeys();
+    let apiKeyData = null;
+    
+    for (const storedKey of allApiKeys) {
+      try {
+        const bcrypt = await import('bcryptjs');
+        const isMatch = await bcrypt.default.compare(apiKey, storedKey.keyHash);
+        if (isMatch) {
+          apiKeyData = storedKey;
+          break;
+        }
+      } catch (e) {
+        // If bcrypt fails, try old SHA256 method for backwards compatibility
+        const sha256Hash = AuthService.hashApiKey(apiKey);
+        if (sha256Hash === storedKey.keyHash) {
+          apiKeyData = storedKey;
+          break;
+        }
+      }
+    }
+    
     console.log('Found API key data:', apiKeyData ? 'Yes' : 'No');
 
     if (!apiKeyData) {
@@ -64,8 +84,8 @@ export async function authenticateApiKey(req: Request, res: Response, next: Next
     }
 
     (req as AuthenticatedRequest).user = {
-      userId: apiKeyData.user._id,
-      email: apiKeyData.user.email,
+      userId: (apiKeyData as any).user._id,
+      email: (apiKeyData as any).user.email,
     };
 
     // Store API key ID for usage tracking

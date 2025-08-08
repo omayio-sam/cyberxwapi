@@ -203,12 +203,11 @@ class WhatsAppService {
       const { connection, lastDisconnect } = update;
 
       if (connection === 'close') {
-        const shouldReconnect = (lastDisconnect?.error as Boom)?.output?.statusCode !== DisconnectReason.loggedOut;
+        const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
+        console.log('Auto-restored connection closed, status code:', statusCode);
         
-        if (shouldReconnect) {
-          console.log('Auto-restored connection closed, reconnecting...');
-          setTimeout(() => this.autoRestoreSession(userId), 3000);
-        } else {
+        // Only disconnect if user explicitly logged out or session was invalidated
+        if (statusCode === DisconnectReason.loggedOut) {
           console.log('Auto-restored connection closed, user logged out');
           const instance = await storage.getInstanceByUserId(userId);
           if (instance) {
@@ -218,6 +217,11 @@ class WhatsAppService {
               sessionData: undefined,
             });
           }
+          this.sessions.delete(userId);
+        } else {
+          // For other disconnection reasons (conflict, network issues), stay connected in database
+          // but remove from memory to prevent duplicate connections
+          console.log('Auto-restored connection closed due to:', statusCode, 'staying connected in database');
           this.sessions.delete(userId);
         }
       } else if (connection === 'open') {

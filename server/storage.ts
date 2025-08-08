@@ -156,6 +156,28 @@ export class SaaSStorage implements IStorage {
     }
   }
 
+  async getAllApiKeys(): Promise<ApiKeyType[]> {
+    try {
+      const results = await ApiKey.find({ isActive: true });
+      const apiKeysWithUsers = [];
+      
+      for (const apiKey of results) {
+        const user = await User.findById(apiKey.userId);
+        if (user) {
+          apiKeysWithUsers.push(convertObjectId({
+            ...apiKey.toObject(),
+            user: convertObjectId(user.toObject()),
+          }));
+        }
+      }
+      
+      return apiKeysWithUsers;
+    } catch (error) {
+      console.error('Error fetching all API keys:', error);
+      return [];
+    }
+  }
+
   async getActiveApiKeyByUserId(userId: string): Promise<ApiKeyType | undefined> {
     try {
       const apiKey = await ApiKey.findOne({ userId, isActive: true });

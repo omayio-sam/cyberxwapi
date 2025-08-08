@@ -12,6 +12,7 @@ import {
   loginSchema, 
   registerSchema, 
   sendMessageSchema,
+  apiSendMessageSchema,
   updateUserSettingsSchema,
   type LoginRequest,
   type RegisterRequest,
@@ -929,7 +930,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Public API endpoint for sending messages - uses cyber-x formatted API keys
+  // Public API endpoint for sending messages - uses simple hex API keys (alternative route)
+  app.post('/api/whatsapp/send', 
+    apiRateLimit.middleware(),
+    authenticateApiKey,
+    async (req, res) => {
+      const authReq = req as AuthenticatedRequest;
+      
+      try {
+        const validatedData = apiSendMessageSchema.parse(req.body);
+
+        // Get user's instance to log the message
+        const instance = await storage.getInstanceByUserId(authReq.user.userId);
+        if (!instance) {
+          return res.status(400).json({ 
+            success: false, 
+            error: 'No active WhatsApp instance found' 
+          });
+        }
+        
+        // Create message history entry
+        const messageEntry = await storage.createMessageHistory({
+          userId: authReq.user.userId,
+          instanceId: instance._id,
+          apiKeyId: (req as any).apiKeyId,
+          recipient: validatedData.to,
+          message: validatedData.message,
+          status: 'pending',
+        });
+
+        try {
+          // Send the message
+          const result = await whatsappService.sendMessage(
+            authReq.user.userId,
+            validatedData.to,
+            validatedData.message
+          );
+
+          // Update message status
+          await storage.updateMessageStatus(
+            messageEntry._id,
+            'sent',
+            result.messageId
+          );
+
+          // Update API key usage statistics and user activity
+          const activeApiKey = await storage.getApiKeyById((req as any).apiKeyId);
+          if (activeApiKey) {
+            await storage.updateApiKey((req as any).apiKeyId, {
+              creditsUsed: (activeApiKey.creditsUsed || 0) + 1,
+              lastUsedAt: new Date()
+            });
+          }
+
+          console.log('✅ WhatsApp message sent via API:', {
+            messageId: result.messageId,
+            userId: authReq.user.userId,
+            recipient: validatedData.to,
+          });
+
+          res.json({
+            success: true,
+            messageId: result.messageId,
+          });
+        } catch (sendError) {
+          // Update message status with error
+          await storage.updateMessageStatus(
+            messageEntry._id,
+            'failed',
+            undefined,
+            sendError instanceof Error ? sendError.message : String(sendError)
+          );
+
+          console.error('Failed to send WhatsApp message:', sendError);
+          res.status(500).json({
+            success: false,
+            error: sendError instanceof Error ? sendError.message : 'Failed to send message',
+          });
+        }
+      } catch (validationError) {
+        console.error('Message validation error:', validationError);
+        res.status(400).json({
+          success: false,
+          error: 'Invalid request format. Expected: { "to": "254...", "message": "..." }',
+        });
+      }
+    });
+
+  // Public API endpoint for sending messages - uses simple hex API keys
   app.post('/api/send-message', 
     apiRateLimit.middleware(),
     authenticateApiKey,
@@ -937,7 +1025,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const authReq = req as AuthenticatedRequest;
       
       try {
-        const validatedData = sendMessageSchema.parse(req.body) as SendMessageRequest;
+        const validatedData = apiSendMessageSchema.parse(req.body);
 
         // Get user's instance to log the message
         const instance = await storage.getInstanceByUserId(authReq.user.userId);

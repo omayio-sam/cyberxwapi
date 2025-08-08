@@ -8,7 +8,7 @@ const BASE_URL = 'http://localhost:5000';
 // Test credentials (these should match a real user)
 const TEST_CREDENTIALS = {
   email: 'test@example.com',
-  password: 'test123'
+  password: 'Test123!'
 };
 
 async function loginAndGetApiKey() {

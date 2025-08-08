@@ -312,6 +312,13 @@ export const sendMessageSchema = z.object({
   messageType: z.enum(['text', 'image', 'document', 'audio', 'video']).optional().default('text'),
 });
 
+// Schema for API calls that use header-based authentication
+export const apiSendMessageSchema = z.object({
+  to: z.string().min(1, "Recipient is required"),
+  message: z.string().min(1, "Message is required"),
+  messageType: z.enum(['text', 'image', 'document', 'audio', 'video']).optional().default('text'),
+});
+
 export const bulkMessageSchema = z.object({
   apiKey: z.string().min(1, "API key is required"),
   recipients: z.array(z.string()).min(1, "At least one recipient is required"),
