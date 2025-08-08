@@ -9,6 +9,7 @@ import { MessagesPage } from '@/components/dashboard-pages/messages';
 import { AnalyticsPage } from '@/components/dashboard-pages/analytics';
 import { WebhooksPage } from '@/components/dashboard-pages/webhooks';
 import { SettingsPage } from '@/components/dashboard-pages/settings';
+import { InstanceManagementPage } from '@/components/dashboard-pages/instance-management';
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
@@ -22,6 +23,11 @@ export default function Dashboard() {
 
   const handleLogout = async () => {
     await logout();
+    setLocation('/');
+  };
+
+  const handleGoBack = () => {
+    // Navigate to previous page or landing page
     setLocation('/');
   };
 
@@ -41,6 +47,8 @@ export default function Dashboard() {
         return <WebhooksPage />;
       case 'settings':
         return <SettingsPage />;
+      case 'instance-management':
+        return <InstanceManagementPage />;
       default:
         return <OverviewPage />;
     }
@@ -54,10 +62,11 @@ export default function Dashboard() {
         onPageChange={setCurrentPage}
         user={user}
         onLogout={handleLogout}
+        onGoBack={handleGoBack}
       />
 
-      {/* Main Content */}
-      <div className="lg:pl-64">
+      {/* Main Content - Updated for wider sidebar */}
+      <div className="lg:pl-80">
         <main className="px-4 py-8 lg:px-8">
           {renderCurrentPage()}
         </main>
