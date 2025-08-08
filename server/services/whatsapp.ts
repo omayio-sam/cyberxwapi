@@ -40,35 +40,24 @@ class WhatsAppService {
     
     console.log('Initializing WhatsApp service...');
     
-    // Get all connected sessions from database
+    // Reset all instances to disconnected on startup
+    // Sessions will only be restored when user explicitly requests QR code
     try {
       const connectedInstances = await storage.getAllConnectedInstances();
-      console.log(`Found ${connectedInstances.length} connected instances in database`);
+      console.log(`Resetting ${connectedInstances.length} connected instances to disconnected`);
       
       for (const instance of connectedInstances) {
-        const sessionPath = this.getSessionPath(instance.userId);
-        
-        // Check if session files exist
-        if (fs.existsSync(sessionPath)) {
-          console.log(`Attempting to restore session for user ${instance.userId}`);
-          try {
-            // Try to restore the session
-            await this.restoreSession(instance.userId);
-          } catch (error) {
-            console.log(`Failed to restore session for ${instance.userId}, marking as disconnected`);
-            await storage.updateInstance(instance._id, { isConnected: false });
-          }
-        } else {
-          console.log(`No session files found for ${instance.userId}, marking as disconnected`);
-          await storage.updateInstance(instance._id, { isConnected: false });
-        }
+        await storage.updateInstance(instance._id, { 
+          isConnected: false,
+          qrCode: null 
+        });
       }
     } catch (error) {
       console.error('Error during WhatsApp service initialization:', error);
     }
     
     this.initialized = true;
-    console.log('WhatsApp service initialization complete');
+    console.log('WhatsApp service initialization complete - all instances reset to disconnected');
   }
 
   private getSessionPath(userId: string): string {
