@@ -32,18 +32,21 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
 }
 
 export async function authenticateApiKey(req: Request, res: Response, next: NextFunction) {
-  const apiKey = req.body.apiKey || req.headers['x-api-key'];
+  const apiKey = req.body.apiKey || req.headers['x-api-key'] || req.headers['X-API-Key'];
 
   if (!apiKey) {
     return res.status(401).json({ 
       success: false, 
-      error: 'API key required' 
+      error: 'API key required (provide in X-API-Key header or apiKey in body)' 
     });
   }
 
   try {
+    console.log('Authenticating API key:', apiKey.substring(0, 10) + '...');
     const keyHash = AuthService.hashApiKey(apiKey);
+    console.log('Generated hash:', keyHash.substring(0, 10) + '...');
     const apiKeyData = await storage.getApiKeyByHash(keyHash);
+    console.log('Found API key data:', apiKeyData ? 'Yes' : 'No');
 
     if (!apiKeyData) {
       return res.status(403).json({ 

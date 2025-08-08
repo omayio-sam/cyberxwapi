@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,11 +34,19 @@ export function PlaygroundPage() {
   const [response, setResponse] = useState<SendMessageResponse | null>(null);
   const { toast } = useToast();
 
+  // Get user's API keys
+  const { data: apiKeys = [], isLoading: loadingKeys } = useQuery<any[]>({
+    queryKey: ['/api/user/api-keys'],
+  });
+  
+  const activeApiKey = apiKeys.find(key => key.isActive);
+
   const sendMessageMutation = useMutation({
     mutationFn: async (data: { to: string; message: string; messageType: string }) => {
-      const response = await apiRequest('POST', '/api/send-message', {
-        apiKey: 'your-api-key', // This will be handled by authentication
-        ...data
+      // Use the dashboard testing endpoint which uses JWT authentication
+      const response = await apiRequest('POST', '/api/dashboard/send-message', {
+        to: data.to,
+        message: data.message
       });
       return response.json();
     },
@@ -94,8 +102,8 @@ export function PlaygroundPage() {
 
   const curlExample = `curl -X POST "https://your-domain.replit.app/api/send-message" \\
   -H "Content-Type: application/json" \\
+  -H "X-API-Key: your-api-key-here" \\
   -d '{
-    "apiKey": "your-api-key-here",
     "to": "${phoneNumber || '+254712345678'}",
     "message": "${message || 'Hello from CYBERX API!'}"
   }'`;
@@ -103,10 +111,10 @@ export function PlaygroundPage() {
   const jsExample = `const response = await fetch('https://your-domain.replit.app/api/send-message', {
   method: 'POST',
   headers: {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    'X-API-Key': 'your-api-key-here'
   },
   body: JSON.stringify({
-    apiKey: 'your-api-key-here',
     to: '${phoneNumber || '+254712345678'}',
     message: '${message || 'Hello from CYBERX API!'}'
   })
@@ -118,27 +126,29 @@ console.log(data);`;
   const pythonExample = `import requests
 
 url = "https://your-domain.replit.app/api/send-message"
+headers = {
+    "Content-Type": "application/json",
+    "X-API-Key": "your-api-key-here"
+}
 payload = {
-    "apiKey": "your-api-key-here",
     "to": "${phoneNumber || '+254712345678'}",
     "message": "${message || 'Hello from CYBERX API!'}"
 }
 
-response = requests.post(url, json=payload)
+response = requests.post(url, json=payload, headers=headers)
 data = response.json()
 print(data)`;
 
   const phpExample = `<?php
 $url = 'https://your-domain.replit.app/api/send-message';
 $data = array(
-    'apiKey' => 'your-api-key-here',
     'to' => '${phoneNumber || '+254712345678'}',
     'message' => '${message || 'Hello from CYBERX API!'}'
 );
 
 $options = array(
     'http' => array(
-        'header'  => "Content-type: application/json\\r\\n",
+        'header'  => "Content-type: application/json\\r\\nX-API-Key: your-api-key-here\\r\\n",
         'method'  => 'POST',
         'content' => json_encode($data)
     )
@@ -167,6 +177,9 @@ print_r($response);
               <Terminal className="w-5 h-5" />
               <span>Test Your API</span>
             </CardTitle>
+            <p className="text-sm text-slate-600 mt-1">
+              This form sends messages directly through your dashboard for testing. For production use, implement the API examples shown below.
+            </p>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>

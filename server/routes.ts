@@ -506,6 +506,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard testing endpoint (uses JWT auth instead of API key)
+  app.post('/api/dashboard/send-message', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { to, message } = req.body;
+    
+    try {
+      if (!to || !message) {
+        return res.status(400).json({
+          success: false,
+          error: 'Phone number and message are required'
+        });
+      }
+
+      // Check if WhatsApp is connected
+      const status = await whatsappService.getSessionStatus(authReq.user.userId);
+      if (!status.isConnected) {
+        return res.status(400).json({
+          success: false,
+          error: 'WhatsApp is not connected. Please generate and scan the QR code first.'
+        });
+      }
+
+      // Send message via WhatsApp
+      const messageId = await whatsappService.sendMessage(authReq.user.userId, to, message);
+      
+      // Create message history record
+      await storage.createMessageHistory({
+        userId: authReq.user.userId,
+        instanceId: 'dashboard-test',
+        recipient: to,
+        message: message,
+        status: 'sent'
+      });
+
+      res.json({
+        success: true,
+        messageId: messageId
+      });
+      
+    } catch (error) {
+      console.error('Dashboard send message error:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to send message: ' + error.message
+      });
+    }
+  });
+
   // Trial route for free trial users to start their 3-day trial
   app.post('/api/whatsapp/start-free-trial', authenticateToken, async (req, res) => {
     const authReq = req as AuthenticatedRequest;

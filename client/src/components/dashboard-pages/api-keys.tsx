@@ -163,9 +163,14 @@ export function ApiKeysPage() {
                       <Copy className="w-4 h-4" />
                     </Button>
                   </div>
-                  <p className="text-xs text-slate-500 mt-2">
-                    Keep your API key secure. Do not share it publicly.
-                  </p>
+                  <div className="mt-2 space-y-1">
+                    <p className="text-xs text-slate-500">
+                      Keep your API key secure. Do not share it publicly.
+                    </p>
+                    <p className="text-xs text-blue-600">
+                      💡 When you regenerate your API key, the full key will be automatically copied to your clipboard for external API use.
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <div className="text-center py-6 text-slate-500">
