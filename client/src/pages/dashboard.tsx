@@ -74,11 +74,11 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background">
       {/* Mobile Overlay */}
       {isMobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden"
+          className="fixed inset-0 bg-black/50 z-20 lg:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
@@ -98,7 +98,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content */}
-      <div className="pl-16 sm:pl-56 lg:pl-64 min-h-screen bg-slate-50">
+      <div className="pl-16 sm:pl-56 lg:pl-64 min-h-screen bg-background">
         {/* Top Navigation */}
         <DashboardTopNav
           user={user}
