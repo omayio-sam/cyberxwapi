@@ -195,17 +195,27 @@ export class SaaSStorage implements IStorage {
       const existingKeys = await this.getApiKeysByUserId(userId);
       
       if (existingKeys.length > 0) {
-        // For existing permanent API keys, we need to return the actual key for users
-        // Since we can't reverse the hash, we'll create a temporary key for display
-        // This should only be shown when the user explicitly requests their API key
+        // User already has an API key - we need to regenerate a new one they can see
+        // Since we can't decrypt the stored hash, create a new key and update the record
         const existingKey = existingKeys[0];
         
-        // For security, return the actual key only when explicitly requested via the API
-        // The frontend will handle this securely by copying to clipboard and not storing
-        const displayKey = `${existingKey.keyPrefix}_[GET_FULL_KEY_TO_VIEW]`;
+        const crypto = await import('crypto');
+        const bcrypt = await import('bcryptjs');
+        
+        // Generate new API key that user can see and copy
+        const apiKeyValue = crypto.default.randomBytes(32).toString('hex');
+        const key = `${existingKey.keyPrefix}_${apiKeyValue}`;
+        const hash = await bcrypt.default.hash(key, 12);
+        
+        // Update the existing API key record with new hash
+        const updatedKey = await this.updateApiKey(existingKey._id, {
+          keyHash: hash,
+          lastUsedAt: new Date()
+        });
+        
         return { 
-          apiKey: existingKey, 
-          key: displayKey, 
+          apiKey: updatedKey || existingKey, 
+          key: key, 
           isNew: false 
         };
       }

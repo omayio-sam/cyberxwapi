@@ -543,25 +543,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const authReq = req as AuthenticatedRequest;
     
     try {
-      // Get the user's permanent API key (same key every time)
-      const { apiKey, key, isNew } = await storage.getOrCreatePermanentApiKey(authReq.user.userId);
+      const result = await storage.getOrCreatePermanentApiKey(authReq.user.userId);
 
-      if (isNew) {
+      if (result.isNew) {
         console.log('Created new permanent API key for user:', authReq.user.userId);
         res.json({ 
-          apiKey: key,
-          message: 'Your permanent API key has been created. This key will remain the same for all future requests.',
+          apiKey: result.key,
+          message: 'Your permanent API key has been created. Copy and save it securely.',
           isNew: true
         });
       } else {
-        console.log('User requested existing permanent API key:', authReq.user.userId);
-        // For existing keys, we need to create a new display key since we can't decrypt the stored hash
-        // But we inform the user about the permanent nature
+        console.log('Regenerated permanent API key for user:', authReq.user.userId);
         res.json({ 
-          apiKey: 'Use your existing permanent API key that was previously provided',
-          message: 'You already have a permanent API key. For security, the full key is only shown when first created. Your existing key continues to work for all API calls.',
-          isNew: false,
-          keyPrefix: apiKey.keyPrefix
+          apiKey: result.key,
+          message: 'Your permanent API key (copy and save it securely)',
+          isNew: false
         });
       }
     } catch (error) {
