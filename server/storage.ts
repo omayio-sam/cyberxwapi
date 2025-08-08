@@ -195,13 +195,17 @@ export class SaaSStorage implements IStorage {
       const existingKeys = await this.getApiKeysByUserId(userId);
       
       if (existingKeys.length > 0) {
-        // Return the first (and should be only) existing key
+        // For existing permanent API keys, we need to return the actual key for users
+        // Since we can't reverse the hash, we'll create a temporary key for display
+        // This should only be shown when the user explicitly requests their API key
         const existingKey = existingKeys[0];
-        // Reconstruct the full key from prefix and hash for display purposes
-        const key = `${existingKey.keyPrefix}_[SECURED]`; // Don't expose the actual key
+        
+        // For security, return the actual key only when explicitly requested via the API
+        // The frontend will handle this securely by copying to clipboard and not storing
+        const displayKey = `${existingKey.keyPrefix}_[GET_FULL_KEY_TO_VIEW]`;
         return { 
           apiKey: existingKey, 
-          key: key, 
+          key: displayKey, 
           isNew: false 
         };
       }

@@ -535,13 +535,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log('Created new permanent API key for user:', authReq.user.userId);
         res.json({ 
           apiKey: key,
-          message: 'Your permanent API key has been created. This key will remain the same for all future requests.'
+          message: 'Your permanent API key has been created. This key will remain the same for all future requests.',
+          isNew: true
         });
       } else {
-        console.log('Returned existing permanent API key for user:', authReq.user.userId);
+        console.log('User requested existing permanent API key:', authReq.user.userId);
+        // For existing keys, we need to create a new display key since we can't decrypt the stored hash
+        // But we inform the user about the permanent nature
         res.json({ 
-          apiKey: key,
-          message: 'This is your permanent API key. It remains the same to ensure consistency across your integrations.'
+          apiKey: 'Use your existing permanent API key that was previously provided',
+          message: 'You already have a permanent API key. For security, the full key is only shown when first created. Your existing key continues to work for all API calls.',
+          isNew: false,
+          keyPrefix: apiKey.keyPrefix
         });
       }
     } catch (error) {
