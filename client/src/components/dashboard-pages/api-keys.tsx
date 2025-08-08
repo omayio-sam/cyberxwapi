@@ -374,10 +374,6 @@ export function ApiKeysPage() {
                       <CheckCircle className="w-4 h-4 text-emerald-600 mr-2" />
                       Send POST requests to <code className="bg-slate-100 px-1 rounded text-xs">/api/send-message</code>
                     </li>
-                    <li className="flex items-center">
-                      <CheckCircle className="w-4 h-4 text-emerald-600 mr-2" />
-                      All API keys use the <code className="bg-slate-100 px-1 rounded text-xs">cyber-x_</code> format
-                    </li>
                   </ul>
                 </div>
               </div>
