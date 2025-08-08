@@ -1,0 +1,121 @@
+Project Name: Nutter API
+
+Goal:
+Build a production-ready full-stack application where a user can:
+
+Visit a landing page.
+
+Register or log in.
+
+Link their WhatsApp account via a QR code generated with whiskey-sockets/baileys inside their dashboard.
+
+Receive a real, unique API key upon successful linking.
+
+Use that API key externally to send WhatsApp messages via a public REST API endpoint.
+
+Core Features
+1. Landing Page
+Clean, responsive, modern design using TailwindCSS.
+
+Includes service description and buttons: Login and Register.
+
+2. User Authentication
+Registration: email + password (hashed with bcrypt).
+
+Login: email + password.
+
+JWT authentication (with refresh tokens) stored in HTTP-only cookies.
+
+Role: Default role is "user".
+
+3. Dashboard
+Displays WhatsApp linking status: “Not Linked” or “Linked”.
+
+If not linked: generate QR code using Baileys and allow user to scan.
+
+If linked: display connection status + assigned API key.
+
+API key generated securely with crypto.randomBytes(32).toString("hex").
+
+API key stored in database (MongoDB) in hashed form for security.
+
+4. WhatsApp Integration
+Use whiskey-sockets/baileys to:
+
+Generate QR for linking.
+
+Maintain persistent session per user (store in MongoDB GridFS or filesystem).
+
+Send messages from that session.
+
+5. External API
+Public REST endpoint:
+
+yaml
+Copy
+Edit
+POST /send-message
+Body: { apiKey: string, to: string, message: string }
+Validate API key → load user’s Baileys session → send WhatsApp message.
+
+Response JSON: { success: true, messageId } or { success: false, error }.
+
+6. Payment/Credit System (Optional)
+Each API key starts with free credits (e.g., 10 messages).
+
+Stripe/PayPal integration to top up credits.
+
+Block sending when credits = 0.
+
+7. Tech Stack
+Backend: Node.js + Express
+
+Frontend: React + TailwindCSS
+
+Database: MongoDB (Mongoose ODM)
+
+Auth: JWT
+
+WhatsApp: whiskey-sockets/baileys
+
+Security: bcrypt for passwords, crypto for API keys, CORS enabled only for allowed domains.
+
+Logging: Winston or Pino logger.
+
+Deployment: Ready for VPS or Render/Heroku with .env config.
+
+8. Deliverables
+Fully working application.
+
+API tested with Postman.
+
+README with install/run instructions.
+
+Sample .env.example file.
+
+Dockerfile for container deployment.
+
+Special Instructions for AI Dev Tool:
+
+Create a monorepo structure with /backend and /frontend.
+
+Implement authentication first, then WhatsApp linking, then API key logic, then external API endpoint.
+
+Ensure backend rate limits API requests to prevent abuse.
+
+Comment code thoroughly.
+
+Keep code clean and modular.
+
+Make sure Baileys sessions are persistent across restarts.
+
+Project Output Goal:
+After deployment, I can:
+
+Go to https://nutterapi.com, register, and log in.
+
+Scan QR in dashboard to link WhatsApp.
+
+See my personal API key in dashboard.
+
+Call /send-message from an external system using my API key, and messages are sent to my clients.
