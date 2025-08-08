@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { Smartphone, Clock, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
 
@@ -32,15 +33,20 @@ interface Plans {
   annual: Plan;
 }
 
+interface PlansResponse {
+  plans: Plans;
+}
+
 export function PaymentModal({ isOpen, onClose }: PaymentModalProps) {
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [paymentStep, setPaymentStep] = useState<'select' | 'payment' | 'processing' | 'success'>('select');
   const [checkoutRequestID, setCheckoutRequestID] = useState<string | null>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // Fetch available plans
-  const { data: plansData, isLoading: plansLoading } = useQuery({
+  const { data: plansData, isLoading: plansLoading } = useQuery<PlansResponse>({
     queryKey: ['/api/subscription/plans'],
     enabled: isOpen
   });
@@ -68,11 +74,21 @@ export function PaymentModal({ isOpen, onClose }: PaymentModalProps) {
       checkPaymentStatus(data.checkoutRequestID);
     },
     onError: (error: any) => {
-      toast({
-        title: "Payment Failed",
-        description: error.message || "Failed to initiate M-Pesa payment",
-        variant: "destructive",
-      });
+      console.error('Payment error:', error);
+      if (error.message?.includes('401') || error.message?.includes('Unauthorized')) {
+        toast({
+          title: "Authentication Required",
+          description: "Please log in to complete your payment",
+          variant: "destructive",
+        });
+        onClose();
+      } else {
+        toast({
+          title: "Payment Failed",
+          description: error.message || "Failed to initiate M-Pesa payment",
+          variant: "destructive",
+        });
+      }
     }
   });
 

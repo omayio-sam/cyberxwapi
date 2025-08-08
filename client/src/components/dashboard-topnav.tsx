@@ -8,7 +8,8 @@ import {
   User,
   Settings,
   Menu,
-  X
+  X,
+  CreditCard
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -120,6 +121,12 @@ export function DashboardTopNav({
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
               </DropdownMenuItem>
+              {onUpgrade && (
+                <DropdownMenuItem onClick={onUpgrade}>
+                  <CreditCard className="w-4 h-4 mr-2" />
+                  Upgrade Plan
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={onLogout} className="text-red-600">
                 <LogOut className="w-4 h-4 mr-2" />

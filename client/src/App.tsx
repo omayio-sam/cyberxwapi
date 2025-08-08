@@ -7,6 +7,7 @@ import { AuthProvider } from "./hooks/use-auth";
 import { ThemeProvider } from "./contexts/theme-context";
 import Landing from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
+import Pricing from "@/pages/pricing";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -14,6 +15,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/dashboard" component={Dashboard} />
+      <Route path="/pricing" component={Pricing} />
       <Route component={NotFound} />
     </Switch>
   );

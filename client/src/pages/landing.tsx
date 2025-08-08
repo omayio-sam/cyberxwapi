@@ -43,7 +43,7 @@ export default function Landing() {
             <div className="flex items-center space-x-4">
               <nav className="hidden md:flex space-x-8">
                 <a href="#features" className="text-slate-700 hover:text-blue-600 transition-colors">Features</a>
-                <a href="#pricing" className="text-slate-700 hover:text-blue-600 transition-colors">Pricing</a>
+                <a href="/pricing" className="text-slate-700 hover:text-blue-600 transition-colors">Pricing</a>
                 <a href="#docs" className="text-slate-700 hover:text-blue-600 transition-colors">Docs</a>
               </nav>
               <div className="flex items-center space-x-3">
@@ -87,13 +87,13 @@ export default function Landing() {
                   🚀 Start Free Trial
                 </Button>
                 <Button 
-                  onClick={() => setIsPaymentModalOpen(true)}
+                  onClick={() => window.location.href = '/pricing'}
                   variant="outline" 
                   size="lg"
                   className="text-lg px-12 py-4 font-semibold border-2 border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
                 >
                   <CreditCard className="w-5 h-5 mr-2" />
-                  Choose Plan
+                  View Pricing
                 </Button>
               </div>
               <div className="flex justify-center mt-4">
