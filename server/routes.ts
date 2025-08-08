@@ -21,6 +21,16 @@ import {
   type MpesaPaymentRequest
 } from "@shared/schema";
 
+// Generate a 5-digit alphanumeric instance ID (e.g., #46H7F)
+function generateInstanceId(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let result = '#';
+  for (let i = 0; i < 5; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
 // Helper function to get plan details
 function getPlanDetails(planName: string) {
   const plans: Record<string, { name: string; price: number; instances: number; duration: number; features: string[] }> = {
@@ -407,7 +417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const instanceId = `instance_${authReq.user.userId}_${Date.now()}`;
+      const instanceId = generateInstanceId();
       const instance = await storage.createInstance({ 
         userId: authReq.user.userId, 
         instanceId
@@ -455,7 +465,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await whatsappService.disconnectSession(authReq.user.userId);
       
       // Remove the instance completely from database
-      await storage.deleteInstance(instanceId);
+      await storage.deleteInstanceByInstanceId(instanceId);
       
       res.json({ message: 'WhatsApp session disconnected and instance removed' });
     } catch (error) {
@@ -478,7 +488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Remove the instance completely from database
-      await storage.deleteInstance(instanceId);
+      await storage.deleteInstanceByInstanceId(instanceId);
       
       res.json({ message: 'Instance deleted successfully' });
     } catch (error) {

@@ -343,7 +343,7 @@ export function InstanceManagementPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => disconnectInstanceMutation.mutate(instance.id)}
+                              onClick={() => disconnectInstanceMutation.mutate(instance.instanceId)}
                               disabled={disconnectInstanceMutation.isPending}
                             >
                               <XCircle className="w-4 h-4 mr-2" />
@@ -357,7 +357,7 @@ export function InstanceManagementPage() {
                             className="text-red-600 hover:text-red-700"
                             onClick={() => {
                               if (confirm('Are you sure you want to delete this instance?')) {
-                                deleteInstanceMutation.mutate(instance.id);
+                                deleteInstanceMutation.mutate(instance.instanceId);
                               }
                             }}
                             disabled={deleteInstanceMutation.isPending}

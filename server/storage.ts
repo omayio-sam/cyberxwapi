@@ -251,6 +251,17 @@ export class SaaSStorage implements IStorage {
     }
   }
 
+  async getInstanceByInstanceId(instanceId: string): Promise<InstanceType | undefined> {
+    try {
+      const instance = await Instance.findOne({ instanceId });
+      if (!instance) return undefined;
+      return convertObjectId(instance.toObject());
+    } catch (error) {
+      console.error('Error fetching instance by instanceId:', error);
+      return undefined;
+    }
+  }
+
   async createInstance(instanceData: { userId: string; instanceId: string }): Promise<InstanceType> {
     try {
       const instance = await Instance.create({
@@ -275,11 +286,31 @@ export class SaaSStorage implements IStorage {
     }
   }
 
+  async updateInstanceByInstanceId(instanceId: string, updates: Partial<InstanceType>): Promise<InstanceType | undefined> {
+    try {
+      const instance = await Instance.findOneAndUpdate({ instanceId }, updates, { new: true });
+      if (!instance) return undefined;
+      return convertObjectId(instance.toObject());
+    } catch (error) {
+      console.error('Error updating instance by instanceId:', error);
+      return undefined;
+    }
+  }
+
   async deleteInstance(instanceId: string): Promise<void> {
     try {
       await Instance.findByIdAndDelete(instanceId);
     } catch (error) {
       console.error('Error deleting instance:', error);
+      throw error;
+    }
+  }
+
+  async deleteInstanceByInstanceId(instanceId: string): Promise<void> {
+    try {
+      await Instance.findOneAndDelete({ instanceId });
+    } catch (error) {
+      console.error('Error deleting instance by instanceId:', error);
       throw error;
     }
   }
