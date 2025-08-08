@@ -50,11 +50,14 @@ class WhatsAppService {
             
             // Store QR code in database with expiry
             const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-            await storage.updateWhatsappSession(userId, {
-              qrCode,
-              qrExpiry: expiryTime,
-              isConnected: false,
-            });
+            const instance = await storage.getInstanceByUserId(userId);
+            if (instance) {
+              await storage.updateInstance(instance._id, {
+                qrCode,
+                qrExpiry: expiryTime,
+                isConnected: false,
+              });
+            }
 
             // Update in-memory session
             const session = this.sessions.get(userId);
@@ -74,11 +77,14 @@ class WhatsAppService {
             setTimeout(() => this.initializeSession(userId), 3000);
           } else {
             console.log('Connection closed, user logged out');
-            await storage.updateWhatsappSession(userId, {
-              isConnected: false,
-              phoneNumber: undefined,
-              sessionData: undefined,
-            });
+            const instance = await storage.getInstanceByUserId(userId);
+            if (instance) {
+              await storage.updateInstance(instance._id, {
+                isConnected: false,
+                phoneNumber: undefined,
+                sessionData: undefined,
+              });
+            }
             this.sessions.delete(userId);
           }
         } else if (connection === 'open') {
@@ -86,12 +92,16 @@ class WhatsAppService {
           
           const phoneNumber = socket.user?.id.split(':')[0] || null;
           
-          await storage.updateWhatsappSession(userId, {
-            isConnected: true,
-            phoneNumber: phoneNumber || undefined,
-            qrCode: undefined,
-            qrExpiry: undefined,
-          });
+          const instance = await storage.getInstanceByUserId(userId);
+          if (instance) {
+            await storage.updateInstance(instance._id, {
+              isConnected: true,
+              phoneNumber: phoneNumber || undefined,
+              qrCode: undefined,
+              qrExpiry: undefined,
+              status: 'active',
+            });
+          }
 
           // Update in-memory session
           const session = this.sessions.get(userId);
@@ -152,7 +162,7 @@ class WhatsAppService {
     phoneNumber: string | null;
     qrCode: string | null;
   }> {
-    const dbSession = await storage.getWhatsappSessionByUserId(userId);
+    const dbSession = await storage.getInstanceByUserId(userId);
     const memorySession = this.sessions.get(userId);
 
     return {
@@ -170,12 +180,16 @@ class WhatsAppService {
     
     this.sessions.delete(userId);
     
-    await storage.updateWhatsappSession(userId, {
-      isConnected: false,
-      phoneNumber: undefined,
-      sessionData: undefined,
-      qrCode: undefined,
-    });
+    const instance = await storage.getInstanceByUserId(userId);
+    if (instance) {
+      await storage.updateInstance(instance._id, {
+        isConnected: false,
+        phoneNumber: undefined,
+        sessionData: undefined,
+        qrCode: undefined,
+        status: 'inactive',
+      });
+    }
   }
 }
 

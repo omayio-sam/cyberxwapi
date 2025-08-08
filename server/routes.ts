@@ -45,9 +45,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         keyPrefix: prefix,
       });
 
-      // Create WhatsApp session entry
-      await storage.createWhatsappSession({
+      // Auto-create an instance for the new user (SaaS requirement)
+      const instanceId = `instance_${user._id}_${Date.now()}`;
+      await storage.createInstance({ 
+        userId: user._id, 
+        instanceId 
+      });
+      
+      // Create a trial subscription for the new user
+      await storage.createSubscription({
         userId: user._id,
+        plan: {
+          name: 'Free Trial',
+          price: 0,
+          instances: 1,
+          duration: 3, // 3 days trial
+          features: ['WhatsApp API', 'QR Code Authentication', 'Basic Support']
+        },
+        status: 'trial',
+        endDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) // 3 days from now
       });
 
       // Generate JWT tokens
@@ -297,9 +313,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const validatedData = sendMessageSchema.parse(req.body) as SendMessageRequest;
 
+        // Get user's instance to log the message
+        const instance = await storage.getInstanceByUserId(authReq.user.userId);
+        if (!instance) {
+          return res.status(400).json({ 
+            success: false, 
+            error: 'No active WhatsApp instance found' 
+          });
+        }
+        
         // Create message history entry
         const messageEntry = await storage.createMessageHistory({
           userId: authReq.user.userId,
+          instanceId: instance._id,
           apiKeyId: (req as any).apiKeyId,
           recipient: validatedData.to,
           message: validatedData.message,

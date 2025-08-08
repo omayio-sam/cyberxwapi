@@ -1,0 +1,138 @@
+build a SaaS-based WhatsApp Bot Platform with:
+•	Frontend: React + Bootstrap/CSS
+•	Backend: Node.js + Express
+•	Database: MongoDB
+•	Auth: JWT
+•	Payments: M-Pesa STK Push via Daraja API
+•	Consumer Key: WDz1CyBo6sI78nbkhUHnEEPGbhDAg1iuBqvDNUs9lJyYbN2H
+•	Consumer Secret: XhsHQe7c3tuAvnWLduGgGq12G9PZI0SYDgAiTfWTx36I5zy04gNZicWuhl7Hkdti
+•	Shortcode : N/A
+•	Created On: Wed, 30th of Jul 2025 at 19:16:23 pm
+•	WhatsApp Integration: @whiskeysockets/baileys
+•	Mongourl=mongodb+srv://cyberx:cyberx@whatasappsass.lkqbill.mongodb.net/cyberx
+•	Deployment: Railway / Render / VPS
+________________________________________
+🏠 HOMEPAGE FEATURES
+•	Hero section + description
+•	Clear pricing plans with beautiful cards:
+o	KES 500 → 1 Instance / Month
+o	KES 1000 → 2 Instances / Month
+o	KES 1500 → 2 Instances / 3 Months
+o	KES 3000 → 2 Instances / 6 Months
+o	KES 6000 → 2 Instances / 1 Year
+o	✅ Free 3-Day Trial available
+•	Admin can edit pricing and instance allocation via admin panel
+•	Contact Info:
+o	Customer Care: 0716695593
+o	Location: Tassia, Embakasi
+________________________________________
+🔐 USER FLOW
+1.	Register/Login via landing page
+2.	After login, user is automatically assigned an instance, even before scanning
+3.	User is redirected to dashboard > instances, where they see the QR code for scanning
+4.	When the user scans QR:
+o	Instance is marked as connected and saved in DB
+o	If on free plan, trial countdown begins
+o	If paid, full access granted for selected duration
+5.	If user logs out of WhatsApp and returns later:
+o	They can re-scan QR if their instance is still active
+o	If expired, redirect to payment/pricing page
+6.	System ensures:
+o	A phone number can only be linked to one active instance
+o	Users can visit their dashboard even before scanning QR
+7.	User can view/send messages, get API keys, test the playground, and manage webhooks
+________________________________________
+⚙️ BACKEND FEATURES
+•	Instance Creation:
+o	Uses Baileys to create sessions and serve QR
+o	Stores scanned number & session ID in DB
+•	M-Pesa Daraja API Integration:
+o	Accept STK Push payments
+o	Validate and activate selected plan duration
+•	JWT Authentication for users/admin
+•	MongoDB Models:
+o	Users
+o	Instances
+o	Payments
+o	Messages
+•	Cron Jobs:
+o	Runs daily to deactivate expired subscriptions
+o	Notify users before expiry (optional)
+________________________________________
+📊 USER DASHBOARD DESIGN (React + Bootstrap)
+•	Sidebar Navigation (always visible on desktop):
+o	Dashboard (home)
+o	Instances
+o	Messages
+o	Webhooks
+o	Playground
+o	Get API Keys
+o	Profile Settings
+o	Logout
+•	DashboardLayout handles layout:
+o	Sidebar left (col-md-3)
+o	Main content right (col-md-9)
+•	Playground Page:
+o	Switch between custom & template messages
+o	Bulk/single number input
+o	CSV upload for bulk send
+o	Shows instance status
+o	Code Snippet Generator in Node, Python, PHP, Java
+________________________________________
+👨‍💼 ADMIN DASHBOARD FEATURES
+•	Admin can:
+o	CRUD Users
+o	CRUD Instances
+o	Force logout or reconnect sessions
+o	Change pricing packages
+o	View all messages sent (with filters)
+o	See:
+	Total users
+	Active/Inactive
+	Paid vs Unpaid
+	Daily/Monthly revenue
+	New users (last 24h/7d)
+	Expired subscriptions
+________________________________________
+🔐 SECURITY & STABILITY ADDITIONS
+✅ Rate Limiting & Abuse Prevention
+•	Free users limited to X messages/hour
+•	Use express-rate-limit or helmet for protection
+✅ Webhook Logs & Retry
+•	Store delivery logs
+•	Retry failed webhook sends (auto or manual)
+✅ Activity Logs
+•	Track login/logout, QR scans, message sends
+•	Useful for auditing and admin debugging
+✅ Prevent Token Misuse
+•	Every instance is linked to a user
+•	No cross-access (one user cannot control another’s instance)
+✅ Message Attachments (Optional)
+•	Allow sending:
+o	Text
+o	Images
+o	PDFs
+o	Audio/Video
+✅ Real-time Instance Status
+•	Use polling or socket.io to reflect real-time status of instance (Connected / Disconnected)
+✅ Notifications System (Optional)
+•	Email or SMS for:
+o	Payment confirmation
+o	QR scan success
+o	Trial about to expire
+✅ Billing History View
+•	Show all past payments
+•	Download invoices or receipts
+✅ CSV Export
+•	Export sent messages, webhook logs for reporting
+________________________________________
+🧱 TECH STACK SUMMARY
+Layer	Technology
+Frontend	React + Bootstrap / CSS
+Backend	Node.js + Express
+Database	MongoDB
+Auth	JWT
+WhatsApp API	@whiskeysockets/baileys
+Payments	M-Pesa STK Push (Daraja API)
+Deployment	Railway / Render / VPS
+

@@ -5,6 +5,9 @@ import { z } from 'zod';
 const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  isActive: { type: Boolean, default: true },
+  lastLoginAt: { type: Date },
 }, {
   timestamps: true,
 });
@@ -22,14 +25,55 @@ const apiKeySchema = new mongoose.Schema({
   timestamps: true,
 });
 
-// WhatsApp Session Schema
-const whatsappSessionSchema = new mongoose.Schema({
+// Instance Schema (replaces WhatsApp Session)
+const instanceSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  instanceId: { type: String, required: true, unique: true },
   phoneNumber: { type: String },
   isConnected: { type: Boolean, default: false },
   sessionData: { type: mongoose.Schema.Types.Mixed },
   qrCode: { type: String },
   qrExpiry: { type: Date },
+  status: { type: String, enum: ['active', 'inactive', 'expired'], default: 'inactive' },
+  subscriptionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription' },
+  webhookUrl: { type: String },
+  webhookSecret: { type: String },
+}, {
+  timestamps: true,
+});
+
+// Subscription Schema
+const subscriptionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  plan: {
+    name: { type: String, required: true }, // 'Basic', 'Standard', etc.
+    price: { type: Number, required: true },
+    instances: { type: Number, required: true },
+    duration: { type: Number, required: true }, // in days
+    features: [{ type: String }]
+  },
+  status: { type: String, enum: ['trial', 'active', 'expired', 'cancelled'], default: 'trial' },
+  startDate: { type: Date, default: Date.now },
+  endDate: { type: Date },
+  paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
+  autoRenew: { type: Boolean, default: false },
+}, {
+  timestamps: true,
+});
+
+// Payment Schema
+const paymentSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  subscriptionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription', required: true },
+  amount: { type: Number, required: true },
+  currency: { type: String, default: 'KES' },
+  paymentMethod: { type: String, enum: ['mpesa'], required: true },
+  transactionId: { type: String },
+  mpesaReceiptNumber: { type: String },
+  phoneNumber: { type: String, required: true },
+  status: { type: String, enum: ['pending', 'success', 'failed', 'cancelled'], default: 'pending' },
+  failureReason: { type: String },
+  metadata: { type: mongoose.Schema.Types.Mixed },
 }, {
   timestamps: true,
 });
@@ -37,12 +81,29 @@ const whatsappSessionSchema = new mongoose.Schema({
 // Message History Schema
 const messageHistorySchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  apiKeyId: { type: mongoose.Schema.Types.ObjectId, ref: 'ApiKey', required: true },
+  instanceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Instance', required: true },
+  apiKeyId: { type: mongoose.Schema.Types.ObjectId, ref: 'ApiKey' },
   recipient: { type: String, required: true },
   message: { type: String, required: true },
+  messageType: { type: String, enum: ['text', 'image', 'document', 'audio', 'video'], default: 'text' },
   status: { type: String, required: true }, // 'sent', 'delivered', 'failed', 'pending'
   messageId: { type: String },
   errorMessage: { type: String },
+  isBulk: { type: Boolean, default: false },
+  bulkJobId: { type: String },
+}, {
+  timestamps: true,
+});
+
+// Webhook Log Schema
+const webhookLogSchema = new mongoose.Schema({
+  instanceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Instance', required: true },
+  event: { type: String, required: true },
+  payload: { type: mongoose.Schema.Types.Mixed },
+  response: { type: mongoose.Schema.Types.Mixed },
+  status: { type: String, enum: ['success', 'failed', 'retry'], required: true },
+  attempts: { type: Number, default: 1 },
+  nextRetryAt: { type: Date },
 }, {
   timestamps: true,
 });
@@ -50,14 +111,20 @@ const messageHistorySchema = new mongoose.Schema({
 // Models
 export const User = mongoose.model('User', userSchema);
 export const ApiKey = mongoose.model('ApiKey', apiKeySchema);
-export const WhatsappSession = mongoose.model('WhatsappSession', whatsappSessionSchema);
+export const Instance = mongoose.model('Instance', instanceSchema);
+export const Subscription = mongoose.model('Subscription', subscriptionSchema);
+export const Payment = mongoose.model('Payment', paymentSchema);
 export const MessageHistory = mongoose.model('MessageHistory', messageHistorySchema);
+export const WebhookLog = mongoose.model('WebhookLog', webhookLogSchema);
 
 // Types
 export type UserType = {
   _id: string;
   email: string;
   password: string;
+  role: 'user' | 'admin';
+  isActive: boolean;
+  lastLoginAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -75,14 +142,55 @@ export type ApiKeyType = {
   updatedAt: Date;
 };
 
-export type WhatsappSessionType = {
+export type InstanceType = {
   _id: string;
   userId: string;
+  instanceId: string;
   phoneNumber?: string;
   isConnected: boolean;
   sessionData?: any;
   qrCode?: string;
   qrExpiry?: Date;
+  status: 'active' | 'inactive' | 'expired';
+  subscriptionId?: string;
+  webhookUrl?: string;
+  webhookSecret?: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type SubscriptionType = {
+  _id: string;
+  userId: string;
+  plan: {
+    name: string;
+    price: number;
+    instances: number;
+    duration: number;
+    features: string[];
+  };
+  status: 'trial' | 'active' | 'expired' | 'cancelled';
+  startDate: Date;
+  endDate?: Date;
+  paymentId?: string;
+  autoRenew: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type PaymentType = {
+  _id: string;
+  userId: string;
+  subscriptionId: string;
+  amount: number;
+  currency: string;
+  paymentMethod: 'mpesa';
+  transactionId?: string;
+  mpesaReceiptNumber?: string;
+  phoneNumber: string;
+  status: 'pending' | 'success' | 'failed' | 'cancelled';
+  failureReason?: string;
+  metadata?: any;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -90,12 +198,29 @@ export type WhatsappSessionType = {
 export type MessageHistoryType = {
   _id: string;
   userId: string;
-  apiKeyId: string;
+  instanceId: string;
+  apiKeyId?: string;
   recipient: string;
   message: string;
+  messageType: 'text' | 'image' | 'document' | 'audio' | 'video';
   status: string;
   messageId?: string;
   errorMessage?: string;
+  isBulk: boolean;
+  bulkJobId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type WebhookLogType = {
+  _id: string;
+  instanceId: string;
+  event: string;
+  payload: any;
+  response: any;
+  status: 'success' | 'failed' | 'retry';
+  attempts: number;
+  nextRetryAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -119,8 +244,42 @@ export const sendMessageSchema = z.object({
   apiKey: z.string().min(1, "API key is required"),
   to: z.string().min(1, "Recipient is required"),
   message: z.string().min(1, "Message is required"),
+  messageType: z.enum(['text', 'image', 'document', 'audio', 'video']).optional().default('text'),
+});
+
+export const bulkMessageSchema = z.object({
+  apiKey: z.string().min(1, "API key is required"),
+  recipients: z.array(z.string()).min(1, "At least one recipient is required"),
+  message: z.string().min(1, "Message is required"),
+  messageType: z.enum(['text', 'image', 'document', 'audio', 'video']).optional().default('text'),
+});
+
+export const createInstanceSchema = z.object({
+  instanceId: z.string().optional(),
+});
+
+export const updateWebhookSchema = z.object({
+  webhookUrl: z.string().url("Invalid webhook URL").optional(),
+  webhookSecret: z.string().optional(),
+});
+
+export const mpesaPaymentSchema = z.object({
+  phoneNumber: z.string().regex(/^254\d{9}$/, "Phone number must be in format 254XXXXXXXXX"),
+  amount: z.number().min(1, "Amount must be greater than 0"),
+  planName: z.string().min(1, "Plan name is required"),
+});
+
+export const adminUserUpdateSchema = z.object({
+  email: z.string().email("Invalid email").optional(),
+  role: z.enum(['user', 'admin']).optional(),
+  isActive: z.boolean().optional(),
 });
 
 export type LoginRequest = z.infer<typeof loginSchema>;
 export type RegisterRequest = z.infer<typeof registerSchema>;
 export type SendMessageRequest = z.infer<typeof sendMessageSchema>;
+export type BulkMessageRequest = z.infer<typeof bulkMessageSchema>;
+export type CreateInstanceRequest = z.infer<typeof createInstanceSchema>;
+export type UpdateWebhookRequest = z.infer<typeof updateWebhookSchema>;
+export type MpesaPaymentRequest = z.infer<typeof mpesaPaymentSchema>;
+export type AdminUserUpdateRequest = z.infer<typeof adminUserUpdateSchema>;

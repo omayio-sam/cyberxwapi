@@ -1,14 +1,15 @@
 import mongoose from 'mongoose';
 import { 
-  User, ApiKey, WhatsappSession, MessageHistory,
-  type UserType, type ApiKeyType, type WhatsappSessionType, type MessageHistoryType
+  User, ApiKey, Instance, MessageHistory, Subscription, Payment,
+  type UserType, type ApiKeyType, type InstanceType, type MessageHistoryType, type SubscriptionType, type PaymentType
 } from "@shared/schema";
 
 export interface IStorage {
   // User methods
   getUser(id: string): Promise<UserType | undefined>;
   getUserByEmail(email: string): Promise<UserType | undefined>;
-  createUser(userData: { email: string; password: string }): Promise<UserType>;
+  createUser(userData: { email: string; password: string; role?: 'user' | 'admin' }): Promise<UserType>;
+  updateUser(id: string, updates: Partial<UserType>): Promise<UserType | undefined>;
 
   // API Key methods
   getApiKeyByHash(keyHash: string): Promise<(ApiKeyType & { user: UserType }) | undefined>;
@@ -17,41 +18,61 @@ export interface IStorage {
   updateApiKey(id: string, updates: Partial<ApiKeyType>): Promise<ApiKeyType | undefined>;
   incrementApiKeyUsage(id: string): Promise<void>;
 
-  // WhatsApp session methods
-  getWhatsappSessionByUserId(userId: string): Promise<WhatsappSessionType | undefined>;
-  createWhatsappSession(sessionData: { userId: string }): Promise<WhatsappSessionType>;
-  updateWhatsappSession(userId: string, updates: Partial<WhatsappSessionType>): Promise<WhatsappSessionType | undefined>;
+  // Instance methods
+  getInstanceByUserId(userId: string): Promise<InstanceType | undefined>;
+  getInstancesByUserId(userId: string): Promise<InstanceType[]>;
+  getInstanceById(instanceId: string): Promise<InstanceType | undefined>;
+  createInstance(instanceData: { userId: string; instanceId: string }): Promise<InstanceType>;
+  updateInstance(instanceId: string, updates: Partial<InstanceType>): Promise<InstanceType | undefined>;
+  
+  // Subscription methods
+  getSubscriptionByUserId(userId: string): Promise<SubscriptionType | undefined>;
+  createSubscription(subscriptionData: Partial<SubscriptionType>): Promise<SubscriptionType>;
+  updateSubscription(subscriptionId: string, updates: Partial<SubscriptionType>): Promise<SubscriptionType | undefined>;
+  
+  // Payment methods
+  createPayment(paymentData: Partial<PaymentType>): Promise<PaymentType>;
+  getPaymentById(paymentId: string): Promise<PaymentType | undefined>;
+  updatePayment(paymentId: string, updates: Partial<PaymentType>): Promise<PaymentType | undefined>;
 
   // Message history methods
   createMessageHistory(messageData: {
     userId: string;
-    apiKeyId: string;
+    instanceId: string;
+    apiKeyId?: string;
     recipient: string;
     message: string;
     status: string;
+    messageType?: string;
+    isBulk?: boolean;
   }): Promise<MessageHistoryType>;
   getMessageHistoryByUserId(userId: string, limit?: number): Promise<MessageHistoryType[]>;
+  getMessageHistoryByInstanceId(instanceId: string, limit?: number): Promise<MessageHistoryType[]>;
   updateMessageStatus(id: string, status: string, messageId?: string, errorMessage?: string): Promise<void>;
 }
 
-export class MongoStorage implements IStorage {
+const convertObjectId = (obj: any) => {
+  if (obj && obj._id) {
+    return {
+      ...obj,
+      _id: obj._id.toString(),
+      userId: obj.userId?.toString(),
+      instanceId: obj.instanceId?.toString(),
+      apiKeyId: obj.apiKeyId?.toString(),
+      subscriptionId: obj.subscriptionId?.toString(),
+      paymentId: obj.paymentId?.toString(),
+    };
+  }
+  return obj;
+};
+
+export class SaaSStorage implements IStorage {
   // User methods
   async getUser(id: string): Promise<UserType | undefined> {
     try {
-      // Check if it's a valid ObjectId, if not try to find by the old UUID format
-      let user;
-      if (mongoose.Types.ObjectId.isValid(id)) {
-        user = await User.findById(id);
-      } else {
-        // For backward compatibility with UUID-style IDs
-        user = await User.findOne({ oldId: id });
-      }
+      const user = await User.findById(id);
       if (!user) return undefined;
-      const userObj = user.toObject();
-      return {
-        ...userObj,
-        _id: userObj._id.toString(),
-      };
+      return convertObjectId(user.toObject());
     } catch (error) {
       console.error('Error fetching user:', error);
       return undefined;
@@ -59,164 +80,283 @@ export class MongoStorage implements IStorage {
   }
 
   async getUserByEmail(email: string): Promise<UserType | undefined> {
-    const user = await User.findOne({ email });
-    if (!user) return undefined;
-    const userObj = user.toObject();
-    return {
-      ...userObj,
-      _id: userObj._id.toString(),
-    };
+    try {
+      const user = await User.findOne({ email });
+      if (!user) return undefined;
+      return convertObjectId(user.toObject());
+    } catch (error) {
+      console.error('Error fetching user by email:', error);
+      return undefined;
+    }
   }
 
-  async createUser(userData: { email: string; password: string }): Promise<UserType> {
-    const user = new User(userData);
-    await user.save();
-    const userObj = user.toObject();
-    return {
-      ...userObj,
-      _id: userObj._id.toString(),
-    };
+  async createUser(userData: { email: string; password: string; role?: 'user' | 'admin' }): Promise<UserType> {
+    try {
+      const user = await User.create({
+        ...userData,
+        role: userData.role || 'user'
+      });
+      return convertObjectId(user.toObject());
+    } catch (error) {
+      console.error('Error creating user:', error);
+      throw error;
+    }
+  }
+
+  async updateUser(id: string, updates: Partial<UserType>): Promise<UserType | undefined> {
+    try {
+      const user = await User.findByIdAndUpdate(id, updates, { new: true });
+      if (!user) return undefined;
+      return convertObjectId(user.toObject());
+    } catch (error) {
+      console.error('Error updating user:', error);
+      return undefined;
+    }
   }
 
   // API Key methods
   async getApiKeyByHash(keyHash: string): Promise<(ApiKeyType & { user: UserType }) | undefined> {
-    const apiKey = await ApiKey.findOne({ keyHash, isActive: true }).populate('userId');
-    if (!apiKey) return undefined;
-    
-    const apiKeyObj = apiKey.toObject();
-    const userObj = (apiKey.userId as any).toObject();
-    
-    return {
-      ...apiKeyObj,
-      _id: apiKeyObj._id.toString(),
-      userId: apiKeyObj.userId.toString(),
-      user: {
-        ...userObj,
-        _id: userObj._id.toString(),
-      },
-    };
+    try {
+      const apiKey = await ApiKey.findOne({ keyHash }).populate('userId');
+      if (!apiKey) return undefined;
+      const apiKeyObj = apiKey.toObject();
+      return {
+        ...convertObjectId(apiKeyObj),
+        user: convertObjectId(apiKeyObj.userId)
+      };
+    } catch (error) {
+      console.error('Error fetching API key:', error);
+      return undefined;
+    }
   }
 
   async getApiKeysByUserId(userId: string): Promise<ApiKeyType[]> {
-    const apiKeys = await ApiKey.find({ userId });
-    return apiKeys.map(key => {
-      const keyObj = key.toObject();
-      return {
-        ...keyObj,
-        _id: keyObj._id.toString(),
-        userId: keyObj.userId.toString(),
-      };
-    });
+    try {
+      const apiKeys = await ApiKey.find({ userId });
+      return apiKeys.map(key => convertObjectId(key.toObject()));
+    } catch (error) {
+      console.error('Error fetching API keys:', error);
+      return [];
+    }
   }
 
   async createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string }): Promise<ApiKeyType> {
-    const apiKey = new ApiKey(apiKeyData);
-    await apiKey.save();
-    const keyObj = apiKey.toObject();
-    return {
-      ...keyObj,
-      _id: keyObj._id.toString(),
-      userId: keyObj.userId.toString(),
-    };
+    try {
+      const apiKey = await ApiKey.create(apiKeyData);
+      return convertObjectId(apiKey.toObject());
+    } catch (error) {
+      console.error('Error creating API key:', error);
+      throw error;
+    }
   }
 
   async updateApiKey(id: string, updates: Partial<ApiKeyType>): Promise<ApiKeyType | undefined> {
-    const apiKey = await ApiKey.findByIdAndUpdate(id, updates, { new: true });
-    if (!apiKey) return undefined;
-    const keyObj = apiKey.toObject();
-    return {
-      ...keyObj,
-      _id: keyObj._id.toString(),
-      userId: keyObj.userId.toString(),
-    };
+    try {
+      const apiKey = await ApiKey.findByIdAndUpdate(id, updates, { new: true });
+      if (!apiKey) return undefined;
+      return convertObjectId(apiKey.toObject());
+    } catch (error) {
+      console.error('Error updating API key:', error);
+      return undefined;
+    }
   }
 
   async incrementApiKeyUsage(id: string): Promise<void> {
-    await ApiKey.findByIdAndUpdate(id, {
-      $inc: { creditsUsed: 1 },
-      lastUsedAt: new Date(),
-    });
+    try {
+      await ApiKey.findByIdAndUpdate(id, { 
+        $inc: { creditsUsed: 1 },
+        $set: { lastUsedAt: new Date() }
+      });
+    } catch (error) {
+      console.error('Error incrementing API key usage:', error);
+    }
   }
 
-  // WhatsApp session methods
-  async getWhatsappSessionByUserId(userId: string): Promise<WhatsappSessionType | undefined> {
-    const session = await WhatsappSession.findOne({ userId });
-    if (!session) return undefined;
-    const sessionObj = session.toObject();
-    return {
-      ...sessionObj,
-      _id: sessionObj._id.toString(),
-      userId: sessionObj.userId.toString(),
-    };
+  // Instance methods
+  async getInstanceByUserId(userId: string): Promise<InstanceType | undefined> {
+    try {
+      const instance = await Instance.findOne({ userId, status: { $ne: 'expired' } });
+      if (!instance) return undefined;
+      return convertObjectId(instance.toObject());
+    } catch (error) {
+      console.error('Error fetching instance:', error);
+      return undefined;
+    }
   }
 
-  async createWhatsappSession(sessionData: { userId: string }): Promise<WhatsappSessionType> {
-    const session = new WhatsappSession(sessionData);
-    await session.save();
-    const sessionObj = session.toObject();
-    return {
-      ...sessionObj,
-      _id: sessionObj._id.toString(),
-      userId: sessionObj.userId.toString(),
-    };
+  async getInstancesByUserId(userId: string): Promise<InstanceType[]> {
+    try {
+      const instances = await Instance.find({ userId });
+      return instances.map(instance => convertObjectId(instance.toObject()));
+    } catch (error) {
+      console.error('Error fetching instances:', error);
+      return [];
+    }
   }
 
-  async updateWhatsappSession(userId: string, updates: Partial<WhatsappSessionType>): Promise<WhatsappSessionType | undefined> {
-    const session = await WhatsappSession.findOneAndUpdate(
-      { userId },
-      updates,
-      { new: true, upsert: true }
-    );
-    if (!session) return undefined;
-    const sessionObj = session.toObject();
-    return {
-      ...sessionObj,
-      _id: sessionObj._id.toString(),
-      userId: sessionObj.userId.toString(),
-    };
+  async getInstanceById(instanceId: string): Promise<InstanceType | undefined> {
+    try {
+      const instance = await Instance.findById(instanceId);
+      if (!instance) return undefined;
+      return convertObjectId(instance.toObject());
+    } catch (error) {
+      console.error('Error fetching instance by ID:', error);
+      return undefined;
+    }
+  }
+
+  async createInstance(instanceData: { userId: string; instanceId: string }): Promise<InstanceType> {
+    try {
+      const instance = await Instance.create({
+        ...instanceData,
+        status: 'inactive'
+      });
+      return convertObjectId(instance.toObject());
+    } catch (error) {
+      console.error('Error creating instance:', error);
+      throw error;
+    }
+  }
+
+  async updateInstance(instanceId: string, updates: Partial<InstanceType>): Promise<InstanceType | undefined> {
+    try {
+      const instance = await Instance.findByIdAndUpdate(instanceId, updates, { new: true });
+      if (!instance) return undefined;
+      return convertObjectId(instance.toObject());
+    } catch (error) {
+      console.error('Error updating instance:', error);
+      return undefined;
+    }
+  }
+
+  // Subscription methods
+  async getSubscriptionByUserId(userId: string): Promise<SubscriptionType | undefined> {
+    try {
+      const subscription = await Subscription.findOne({ 
+        userId, 
+        status: { $in: ['trial', 'active'] } 
+      });
+      if (!subscription) return undefined;
+      return convertObjectId(subscription.toObject());
+    } catch (error) {
+      console.error('Error fetching subscription:', error);
+      return undefined;
+    }
+  }
+
+  async createSubscription(subscriptionData: Partial<SubscriptionType>): Promise<SubscriptionType> {
+    try {
+      const subscription = await Subscription.create(subscriptionData);
+      return convertObjectId(subscription.toObject());
+    } catch (error) {
+      console.error('Error creating subscription:', error);
+      throw error;
+    }
+  }
+
+  async updateSubscription(subscriptionId: string, updates: Partial<SubscriptionType>): Promise<SubscriptionType | undefined> {
+    try {
+      const subscription = await Subscription.findByIdAndUpdate(subscriptionId, updates, { new: true });
+      if (!subscription) return undefined;
+      return convertObjectId(subscription.toObject());
+    } catch (error) {
+      console.error('Error updating subscription:', error);
+      return undefined;
+    }
+  }
+
+  // Payment methods
+  async createPayment(paymentData: Partial<PaymentType>): Promise<PaymentType> {
+    try {
+      const payment = await Payment.create(paymentData);
+      return convertObjectId(payment.toObject());
+    } catch (error) {
+      console.error('Error creating payment:', error);
+      throw error;
+    }
+  }
+
+  async getPaymentById(paymentId: string): Promise<PaymentType | undefined> {
+    try {
+      const payment = await Payment.findById(paymentId);
+      if (!payment) return undefined;
+      return convertObjectId(payment.toObject());
+    } catch (error) {
+      console.error('Error fetching payment:', error);
+      return undefined;
+    }
+  }
+
+  async updatePayment(paymentId: string, updates: Partial<PaymentType>): Promise<PaymentType | undefined> {
+    try {
+      const payment = await Payment.findByIdAndUpdate(paymentId, updates, { new: true });
+      if (!payment) return undefined;
+      return convertObjectId(payment.toObject());
+    } catch (error) {
+      console.error('Error updating payment:', error);
+      return undefined;
+    }
   }
 
   // Message history methods
   async createMessageHistory(messageData: {
     userId: string;
-    apiKeyId: string;
+    instanceId: string;
+    apiKeyId?: string;
     recipient: string;
     message: string;
     status: string;
+    messageType?: string;
+    isBulk?: boolean;
   }): Promise<MessageHistoryType> {
-    const message = new MessageHistory(messageData);
-    await message.save();
-    const msgObj = message.toObject();
-    return {
-      ...msgObj,
-      _id: msgObj._id.toString(),
-      userId: msgObj.userId.toString(),
-      apiKeyId: msgObj.apiKeyId.toString(),
-    };
+    try {
+      const messageHistory = await MessageHistory.create({
+        ...messageData,
+        messageType: messageData.messageType || 'text',
+        isBulk: messageData.isBulk || false
+      });
+      return convertObjectId(messageHistory.toObject());
+    } catch (error) {
+      console.error('Error creating message history:', error);
+      throw error;
+    }
   }
 
-  async getMessageHistoryByUserId(userId: string, limit: number = 10): Promise<MessageHistoryType[]> {
-    const messages = await MessageHistory.find({ userId })
-      .sort({ createdAt: -1 })
-      .limit(limit);
-    return messages.map(msg => {
-      const msgObj = msg.toObject();
-      return {
-        ...msgObj,
-        _id: msgObj._id.toString(),
-        userId: msgObj.userId.toString(),
-        apiKeyId: msgObj.apiKeyId.toString(),
-      };
-    });
+  async getMessageHistoryByUserId(userId: string, limit = 50): Promise<MessageHistoryType[]> {
+    try {
+      const messages = await MessageHistory.find({ userId })
+        .sort({ createdAt: -1 })
+        .limit(limit);
+      return messages.map(msg => convertObjectId(msg.toObject()));
+    } catch (error) {
+      console.error('Error fetching message history:', error);
+      return [];
+    }
+  }
+
+  async getMessageHistoryByInstanceId(instanceId: string, limit = 50): Promise<MessageHistoryType[]> {
+    try {
+      const messages = await MessageHistory.find({ instanceId })
+        .sort({ createdAt: -1 })
+        .limit(limit);
+      return messages.map(msg => convertObjectId(msg.toObject()));
+    } catch (error) {
+      console.error('Error fetching message history by instance:', error);
+      return [];
+    }
   }
 
   async updateMessageStatus(id: string, status: string, messageId?: string, errorMessage?: string): Promise<void> {
-    await MessageHistory.findByIdAndUpdate(id, {
-      status,
-      ...(messageId && { messageId }),
-      ...(errorMessage && { errorMessage }),
-    });
+    try {
+      const updates: any = { status };
+      if (messageId) updates.messageId = messageId;
+      if (errorMessage) updates.errorMessage = errorMessage;
+      
+      await MessageHistory.findByIdAndUpdate(id, updates);
+    } catch (error) {
+      console.error('Error updating message status:', error);
+    }
   }
 }
 
-export const storage = new MongoStorage();
+export const storage = new SaaSStorage();
