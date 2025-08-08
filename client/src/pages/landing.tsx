@@ -76,21 +76,20 @@ export default function Landing() {
               <p className="text-xl text-slate-600 mb-8 max-w-3xl mx-auto">
                 Connect your WhatsApp account and start sending messages programmatically with our easy-to-use REST API. No complex setup, just scan a QR code and you're ready to go.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+              <div className="flex flex-col items-center">
                 <Button 
                   onClick={() => setIsFreeTrialModalOpen(true)}
                   size="lg"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-lg px-8 py-4 font-semibold"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-lg px-12 py-4 font-semibold"
                 >
                   🚀 Start Free Trial
                 </Button>
                 <Button 
                   onClick={() => openAuthModal('register')}
-                  variant="outline" 
-                  size="lg"
-                  className="border-blue-600 text-blue-600 hover:bg-blue-50 text-lg px-8 py-4"
+                  variant="ghost" 
+                  className="mt-4 text-blue-600 hover:text-blue-700 underline"
                 >
-                  Choose Package
+                  Already have an account? Sign in
                 </Button>
               </div>
               <div className="flex flex-col items-center mt-6 space-y-2">

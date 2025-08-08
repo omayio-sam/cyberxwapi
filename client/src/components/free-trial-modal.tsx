@@ -31,7 +31,21 @@ export function FreeTrialModal({ isOpen, onClose }: FreeTrialModalProps) {
 
   const registerMutation = useMutation({
     mutationFn: async ({ email, password }: { email: string; password: string }) => {
-      return apiRequest('/api/auth/register', 'POST', { email, password });
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Registration failed');
+      }
+      
+      return response.json();
     },
     onSuccess: () => {
       setStep('phone');
@@ -47,15 +61,33 @@ export function FreeTrialModal({ isOpen, onClose }: FreeTrialModalProps) {
 
   const startTrialMutation = useMutation({
     mutationFn: async (phoneNumber: string) => {
-      return apiRequest('/api/whatsapp/start-free-trial', 'POST', { phoneNumber });
+      const response = await fetch('/api/whatsapp/start-free-trial', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ phoneNumber }),
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to start trial');
+      }
+      
+      return response.json();
     },
     onSuccess: (data: any) => {
-      setApiKey(data.apiKey);
-      setStep('success');
       toast({
         title: "Free Trial Started! 🎉",
-        description: "Your 3-day trial is now active. You can start using the WhatsApp API immediately.",
+        description: "Your 3-day trial is now active. Redirecting to dashboard...",
       });
+      
+      // Close modal and redirect to dashboard immediately
+      onClose();
+      setTimeout(() => {
+        window.location.href = '/dashboard';
+      }, 1500);
     },
     onError: (error: any) => {
       toast({
@@ -94,7 +126,10 @@ export function FreeTrialModal({ isOpen, onClose }: FreeTrialModalProps) {
 
   const goToDashboard = () => {
     onClose();
-    setLocation('/dashboard');
+    // Redirect to dashboard immediately
+    setTimeout(() => {
+      window.location.href = '/dashboard';
+    }, 100);
   };
 
   const copyApiKey = () => {
