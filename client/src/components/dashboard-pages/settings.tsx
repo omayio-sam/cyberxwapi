@@ -41,10 +41,15 @@ interface UserSettings {
 }
 
 interface Subscription {
-  plan: string;
+  plan: {
+    name: string;
+    price: number;
+    instances: number;
+    duration: number;
+    features: string[];
+  };
   status: 'active' | 'trial' | 'expired';
   endDate: string;
-  instances: number;
 }
 
 export function SettingsPage() {
@@ -193,7 +198,7 @@ export function SettingsPage() {
             <div>
               <Label className="text-sm text-slate-600">Current Plan</Label>
               <div className="flex items-center space-x-2 mt-1">
-                <span className="text-lg font-semibold">{subscription.plan}</span>
+                <span className="text-lg font-semibold">{subscription.plan.name}</span>
                 {getStatusBadge(subscription.status)}
               </div>
             </div>

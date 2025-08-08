@@ -40,24 +40,29 @@ class WhatsAppService {
     
     console.log('Initializing WhatsApp service...');
     
-    // Reset all instances to disconnected on startup
-    // Sessions will only be restored when user explicitly requests QR code
+    // Auto-restore existing sessions instead of resetting them
     try {
       const connectedInstances = await storage.getAllConnectedInstances();
-      console.log(`Resetting ${connectedInstances.length} connected instances to disconnected`);
+      console.log(`Found ${connectedInstances.length} previously connected instances, attempting to restore...`);
       
       for (const instance of connectedInstances) {
-        await storage.updateInstance(instance._id, { 
-          isConnected: false,
-          qrCode: null 
-        });
+        try {
+          await this.autoRestoreSession(instance.userId);
+          console.log(`Auto-restored session for user: ${instance.userId}`);
+        } catch (error) {
+          console.log(`Could not auto-restore session for user ${instance.userId}, marking as disconnected`);
+          await storage.updateInstance(instance._id, { 
+            isConnected: false,
+            qrCode: undefined 
+          });
+        }
       }
     } catch (error) {
       console.error('Error during WhatsApp service initialization:', error);
     }
     
     this.initialized = true;
-    console.log('WhatsApp service initialization complete - all instances reset to disconnected');
+    console.log('WhatsApp service initialization complete - auto-restoration attempted');
   }
 
   private getSessionPath(userId: string): string {
@@ -86,6 +91,78 @@ class WhatsAppService {
     });
     
     console.log(`Session restored for user ${userId}`);
+  }
+
+  private async autoRestoreSession(userId: string): Promise<void> {
+    const sessionPath = this.getSessionPath(userId);
+    
+    // Check if session files exist
+    if (!fs.existsSync(sessionPath)) {
+      throw new Error('No session files found');
+    }
+    
+    const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+    
+    // Check if we have valid credentials
+    if (!state.creds || !state.creds.me) {
+      throw new Error('No valid credentials found');
+    }
+    
+    console.log(`Auto-restoring WhatsApp session for user: ${userId}`);
+    
+    const socket = makeWASocket({
+      auth: state,
+      printQRInTerminal: false,
+    });
+
+    socket.ev.on('connection.update', async (update) => {
+      const { connection, lastDisconnect } = update;
+
+      if (connection === 'close') {
+        const shouldReconnect = (lastDisconnect?.error as Boom)?.output?.statusCode !== DisconnectReason.loggedOut;
+        
+        if (shouldReconnect) {
+          console.log('Auto-restored connection closed, reconnecting...');
+          setTimeout(() => this.autoRestoreSession(userId), 3000);
+        } else {
+          console.log('Auto-restored connection closed, user logged out');
+          const instance = await storage.getInstanceByUserId(userId);
+          if (instance) {
+            await storage.updateInstance(instance._id, {
+              isConnected: false,
+              phoneNumber: undefined,
+              sessionData: undefined,
+            });
+          }
+          this.sessions.delete(userId);
+        }
+      } else if (connection === 'open') {
+        console.log('Auto-restored WhatsApp connection opened for user:', userId);
+        
+        const phoneNumber = socket.user?.id.split(':')[0] || null;
+        
+        const instance = await storage.getInstanceByUserId(userId);
+        if (instance) {
+          await storage.updateInstance(instance._id, {
+            isConnected: true,
+            phoneNumber: phoneNumber || undefined,
+            qrCode: undefined,
+            qrExpiry: undefined,
+            status: 'active',
+          });
+        }
+
+        // Update in-memory session
+        this.sessions.set(userId, {
+          socket,
+          qr: null,
+          isConnected: true,
+          phoneNumber: phoneNumber || null,
+        });
+      }
+    });
+
+    socket.ev.on('creds.update', saveCreds);
   }
 
   async initializeSession(userId: string): Promise<string | null> {
