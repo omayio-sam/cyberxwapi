@@ -17,6 +17,7 @@ export interface IStorage {
   getActiveApiKeyByUserId(userId: string): Promise<ApiKeyType | undefined>;
   getApiKeyById(id: string): Promise<ApiKeyType | undefined>;
   createApiKey(apiKeyData: { userId: string; keyHash: string; keyPrefix: string }): Promise<ApiKeyType>;
+  getOrCreatePermanentApiKey(userId: string): Promise<{ apiKey: ApiKeyType; key: string; isNew: boolean }>;
   updateApiKey(id: string, updates: Partial<ApiKeyType>): Promise<ApiKeyType | undefined>;
   incrementApiKeyUsage(id: string): Promise<void>;
 
@@ -183,6 +184,50 @@ export class SaaSStorage implements IStorage {
       return convertObjectId(apiKey.toObject());
     } catch (error) {
       console.error('Error creating API key:', error);
+      throw error;
+    }
+  }
+
+  // Get or create permanent API key for user - ensures one key per user
+  async getOrCreatePermanentApiKey(userId: string): Promise<{ apiKey: ApiKeyType; key: string; isNew: boolean }> {
+    try {
+      // Check if user already has an API key
+      const existingKeys = await this.getApiKeysByUserId(userId);
+      
+      if (existingKeys.length > 0) {
+        // Return the first (and should be only) existing key
+        const existingKey = existingKeys[0];
+        // Reconstruct the full key from prefix and hash for display purposes
+        const key = `${existingKey.keyPrefix}_[SECURED]`; // Don't expose the actual key
+        return { 
+          apiKey: existingKey, 
+          key: key, 
+          isNew: false 
+        };
+      }
+
+      // Create new permanent API key if none exists
+      const crypto = require('crypto');
+      const bcrypt = require('bcryptjs');
+      
+      // Generate API key directly here
+      const apiKeyValue = crypto.randomBytes(32).toString('hex');
+      const prefix = `cyber-x_${crypto.randomBytes(4).toString('hex')}`;
+      const key = `${prefix}_${apiKeyValue}`;
+      const hash = await bcrypt.hash(key, 12);
+      const newApiKey = await this.createApiKey({
+        userId,
+        keyHash: hash,
+        keyPrefix: prefix,
+      });
+
+      return { 
+        apiKey: newApiKey, 
+        key: key, 
+        isNew: true 
+      };
+    } catch (error) {
+      console.error('Error getting or creating permanent API key:', error);
       throw error;
     }
   }

@@ -528,24 +528,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const authReq = req as AuthenticatedRequest;
     
     try {
-      // Deactivate old keys
-      const oldKeys = await storage.getApiKeysByUserId(authReq.user.userId);
-      for (const oldKey of oldKeys) {
-        await storage.updateApiKey(oldKey._id, { isActive: false });
+      // Get the user's permanent API key (same key every time)
+      const { apiKey, key, isNew } = await storage.getOrCreatePermanentApiKey(authReq.user.userId);
+
+      if (isNew) {
+        console.log('Created new permanent API key for user:', authReq.user.userId);
+        res.json({ 
+          apiKey: key,
+          message: 'Your permanent API key has been created. This key will remain the same for all future requests.'
+        });
+      } else {
+        console.log('Returned existing permanent API key for user:', authReq.user.userId);
+        res.json({ 
+          apiKey: key,
+          message: 'This is your permanent API key. It remains the same to ensure consistency across your integrations.'
+        });
       }
-
-      // Generate new key
-      const { key, hash, prefix } = AuthService.generateApiKey();
-      await storage.createApiKey({
-        userId: authReq.user.userId,
-        keyHash: hash,
-        keyPrefix: prefix,
-      });
-
-      res.json({ apiKey: key });
     } catch (error) {
       console.error('API key regeneration error:', error);
-      res.status(500).json({ message: 'Failed to regenerate API key' });
+      res.status(500).json({ message: 'Failed to get API key' });
     }
   });
 
@@ -773,13 +774,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         instanceId
       });
 
-      // Generate API key for the trial user
-      const { key, hash, prefix } = AuthService.generateApiKey();
-      await storage.createApiKey({
-        userId: authReq.user.userId,
-        keyHash: hash,
-        keyPrefix: prefix,
-      });
+      // Get or create permanent API key for the trial user
+      const { apiKey, key, isNew } = await storage.getOrCreatePermanentApiKey(authReq.user.userId);
 
       // Record free trial usage
       await storage.recordFreeTrialUsage(phoneNumber, authReq.user.userId);

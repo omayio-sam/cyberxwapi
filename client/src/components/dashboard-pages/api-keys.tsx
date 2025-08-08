@@ -50,8 +50,8 @@ export function ApiKeysPage() {
       setShowApiKey(true); // Automatically show the new key
       
       toast({
-        title: "API Key Regenerated",
-        description: "Your new API key has been generated successfully.",
+        title: data.message?.includes('created') ? "Permanent API Key Created" : "Permanent API Key Retrieved",
+        description: data.message || "Your permanent API key is ready for use.",
       });
       
       // Copy full key to clipboard
@@ -179,7 +179,7 @@ export function ApiKeysPage() {
                       Keep your API key secure. Do not share it publicly.
                     </p>
                     <p className="text-xs text-blue-600">
-                      💡 When you regenerate your API key, the full key will be automatically copied to your clipboard for external API use.
+                      🔒 This is your permanent API key. It never changes to ensure consistency across your integrations.
                     </p>
                   </div>
                 </div>
@@ -187,7 +187,7 @@ export function ApiKeysPage() {
                 <div className="text-center py-6 text-slate-500">
                   <Key className="w-12 h-12 text-slate-300 mx-auto mb-4" />
                   <p>No API key found</p>
-                  <p className="text-sm">Generate your first API key to get started</p>
+                  <p className="text-sm">Generate your permanent API key to start using external integrations</p>
                 </div>
               )}
 
@@ -201,12 +201,12 @@ export function ApiKeysPage() {
                   {regenerateApiKeyMutation.isPending ? (
                     <>
                       <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                      Regenerating...
+                      Getting API Key...
                     </>
                   ) : (
                     <>
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      {activeApiKey ? 'Regenerate API Key' : 'Generate API Key'}
+                      <Key className="w-4 h-4 mr-2" />
+                      {activeApiKey ? 'Get Full API Key' : 'Generate API Key'}
                     </>
                   )}
                 </Button>
@@ -359,10 +359,19 @@ export function ApiKeysPage() {
           {/* How to Use */}
           <Card>
             <CardHeader>
-              <CardTitle>How to Use Your API Key</CardTitle>
+              <CardTitle>How to Use Your Permanent API Key</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h4 className="font-semibold text-blue-900 mb-2">🔒 Permanent API Key Benefits</h4>
+                  <ul className="text-sm text-blue-800 space-y-1">
+                    <li>• Your API key never changes - set it once in your systems</li>
+                    <li>• No need to update external integrations when regenerating</li>
+                    <li>• Consistent access across all your applications</li>
+                    <li>• Secure for long-term automated systems</li>
+                  </ul>
+                </div>
                 <div className="text-sm text-slate-600">
                   <p className="mb-3">Use your API key to send WhatsApp messages from external applications:</p>
                   <ul className="space-y-2">
