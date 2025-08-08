@@ -1,16 +1,28 @@
-import { 
-  makeWASocket,
-  DisconnectReason, 
-  useMultiFileAuthState, 
-  WASocket,
-  WAMessage,
-  proto
-} from '@whiskeysockets/baileys';
+import * as baileys from '@whiskeysockets/baileys';
 import { Boom } from '@hapi/boom';
 import QRCode from 'qrcode';
 import { storage } from '../storage';
 import path from 'path';
 import fs from 'fs';
+
+// Extract Baileys functions
+const { makeWASocket, DisconnectReason, useMultiFileAuthState } = baileys;
+
+// TypeScript interfaces for Baileys types
+interface WASocket {
+  ev: any;
+  sendMessage: any;
+  end: any;
+}
+
+interface WAMessage {
+  key: any;
+  message: any;
+}
+
+interface proto {
+  WebMessageInfo: any;
+}
 
 interface WhatsAppSession {
   socket: WASocket | null;
@@ -176,7 +188,7 @@ class WhatsAppService {
   async disconnectSession(userId: string): Promise<void> {
     const session = this.sessions.get(userId);
     if (session && session.socket) {
-      await session.socket.logout();
+      session.socket.end();
     }
     
     this.sessions.delete(userId);
