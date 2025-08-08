@@ -52,9 +52,20 @@ export function InstanceManagementPage() {
   const generateQRMutation = useMutation({
     mutationFn: async (instanceId: string) => {
       setIsGeneratingQR(true);
-      // Generate real QR code from Baileys via API
-      const response = await apiRequest('POST', '/api/whatsapp/generate-qr');
-      return response.json();
+      try {
+        // Generate real QR code from Baileys via API
+        const response = await apiRequest('POST', '/api/whatsapp/generate-qr');
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return await response.json();
+        } else {
+          const text = await response.text();
+          throw new Error(`Server error: ${text}`);
+        }
+      } catch (error) {
+        setIsGeneratingQR(false);
+        throw error;
+      }
     },
     onSuccess: (data, instanceId) => {
       setQrCode(data.qrCode);
@@ -125,9 +136,19 @@ export function InstanceManagementPage() {
 
   const addInstanceMutation = useMutation({
     mutationFn: async () => {
-      // Real API call to add new instance
-      const response = await apiRequest('POST', '/api/whatsapp/add-instance');
-      return response.json();
+      try {
+        // Real API call to add new instance
+        const response = await apiRequest('POST', '/api/whatsapp/add-instance');
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return await response.json();
+        } else {
+          const text = await response.text();
+          throw new Error(`Server error: ${text}`);
+        }
+      } catch (error) {
+        throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
