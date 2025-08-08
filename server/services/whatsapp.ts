@@ -65,6 +65,43 @@ class WhatsAppService {
     console.log('WhatsApp service initialization complete - auto-restoration attempted');
   }
 
+  async clearSession(userId: string): Promise<void> {
+    console.log('Clearing WhatsApp session for user:', userId);
+    
+    // Close existing socket if any
+    const existingSession = this.sessions.get(userId);
+    if (existingSession?.socket) {
+      try {
+        existingSession.socket.end();
+      } catch (e) {
+        console.log('Ignoring socket end error:', e);
+      }
+    }
+    
+    // Remove from memory
+    this.sessions.delete(userId);
+    
+    // Clear session files
+    const sessionPath = this.getSessionPath(userId);
+    if (fs.existsSync(sessionPath)) {
+      try {
+        const files = fs.readdirSync(sessionPath);
+        files.forEach(file => {
+          try {
+            fs.unlinkSync(path.join(sessionPath, file));
+            console.log('Deleted session file:', file);
+          } catch (e) {
+            console.log('Could not delete file:', file);
+          }
+        });
+      } catch (e) {
+        console.log('Could not read session directory');
+      }
+    }
+    
+    console.log('Session cleared for user:', userId);
+  }
+
   private getSessionPath(userId: string): string {
     const sessionsDir = path.join(process.cwd(), 'sessions');
     if (!fs.existsSync(sessionsDir)) {
@@ -198,6 +235,7 @@ class WhatsAppService {
   async initializeSession(userId: string): Promise<string | null> {
     // Ensure service is initialized
     await this.initialize();
+    
     try {
       const sessionPath = this.getSessionPath(userId);
       const { state, saveCreds } = await useMultiFileAuthState(sessionPath);

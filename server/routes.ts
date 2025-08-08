@@ -358,6 +358,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const subscription = (req as any).subscription;
     
     try {
+      // First clear any existing broken sessions and reset database status
+      await whatsappService.clearSession(authReq.user.userId);
+      
+      // Update instance status to disconnected before generating new QR
+      const instance = await storage.getInstanceByUserId(authReq.user.userId);
+      if (instance) {
+        await storage.updateInstance(instance._id, {
+          isConnected: false,
+          qrCode: undefined,
+          qrExpiry: undefined,
+          phoneNumber: undefined
+        });
+      }
+      
+      console.log('Generating fresh QR code for user:', authReq.user.userId);
       const qrCode = await whatsappService.initializeSession(authReq.user.userId);
       res.json({ qrCode });
     } catch (error) {
