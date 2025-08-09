@@ -54,7 +54,7 @@ const subscriptionSchema = new mongoose.Schema({
     duration: { type: Number, required: true }, // in days
     features: [{ type: String }]
   },
-  status: { type: String, enum: ['trial', 'active', 'expired', 'cancelled'], default: 'trial' },
+  status: { type: String, enum: ['trial', 'active', 'expired', 'cancelled', 'pending_payment', 'payment_failed'], default: 'trial' },
   startDate: { type: Date, default: Date.now },
   endDate: { type: Date },
   paymentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
