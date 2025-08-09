@@ -888,6 +888,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Fix user subscription to proper trial (temporary endpoint)
+  app.post('/api/subscription/convert-to-trial', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      // Find current subscription
+      const { Subscription } = require('@shared/schema');
+      const currentSub = await Subscription.findOne({ 
+        userId: authReq.user.userId, 
+        status: { $in: ['active', 'trial'] } 
+      });
+
+      if (currentSub) {
+        // Convert to trial
+        const trialPlan = subscriptionService.getAvailablePlans().trial;
+        const trialStartDate = new Date();
+        const trialEndDate = new Date(trialStartDate.getTime() + (trialPlan.duration * 24 * 60 * 60 * 1000));
+
+        currentSub.plan = trialPlan;
+        currentSub.status = 'trial';
+        currentSub.startDate = trialStartDate;
+        currentSub.endDate = trialEndDate;
+        
+        await currentSub.save();
+        
+        console.log('✅ Converted subscription to trial:', {
+          userId: authReq.user.userId,
+          plan: trialPlan.name,
+          duration: trialPlan.duration,
+          endDate: trialEndDate
+        });
+
+        res.json({ success: true, message: 'Converted to trial subscription' });
+      } else {
+        res.status(404).json({ message: 'No subscription found' });
+      }
+    } catch (error) {
+      console.error('Failed to convert to trial:', error);
+      res.status(500).json({ message: 'Failed to convert subscription' });
+    }
+  });
+
   app.post('/api/payments/initiate-mpesa', authenticateToken, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     

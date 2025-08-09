@@ -3,6 +3,13 @@ import { darajaService, DarajaService } from './daraja';
 
 // Predefined subscription plans
 export const SUBSCRIPTION_PLANS = {
+  trial: {
+    name: 'Trial',
+    price: 0,
+    instances: 1,
+    duration: 3, // 3 days
+    features: ['WhatsApp API Integration', 'QR Code Authentication', 'API Key Management', 'Limited Support']
+  },
   basic: {
     name: 'Basic',
     price: 500,
@@ -249,6 +256,30 @@ export class SubscriptionService {
         await instance.save();
       }
     }
+  }
+
+  // Create a trial subscription for new users
+  async createTrialSubscription(userId: string): Promise<any> {
+    // Check if user already has a trial or active subscription
+    const existingSubscription = await this.getUserSubscription(userId);
+    if (existingSubscription) {
+      throw new Error('User already has an active subscription');
+    }
+
+    const trialPlan = SUBSCRIPTION_PLANS.trial;
+    const startDate = new Date();
+    const endDate = new Date(startDate.getTime() + (trialPlan.duration * 24 * 60 * 60 * 1000));
+
+    const subscription = new Subscription({
+      userId,
+      plan: trialPlan,
+      status: 'trial',
+      startDate,
+      endDate,
+      paymentStatus: 'paid' // Trial is considered "paid" 
+    });
+
+    return await subscription.save();
   }
 
   // Get subscription plans
