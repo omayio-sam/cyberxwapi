@@ -41,6 +41,15 @@ export default function Dashboard() {
     return null;
   }
 
+  // Check if user needs to complete payment before accessing dashboard
+  // Users who came through payment flow but haven't paid should be redirected back
+  if (subscription && subscription.status === 'trial' && 
+      window.sessionStorage.getItem('payment_required') === 'true') {
+    window.sessionStorage.removeItem('payment_required');
+    setLocation('/?payment=required');
+    return null;
+  }
+
   const handleLogout = async () => {
     await logout();
     setLocation('/');

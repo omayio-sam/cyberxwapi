@@ -16,6 +16,7 @@ interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedPlan?: string | null;
+  onPaymentSuccess?: () => void;
 }
 
 interface Plan {
@@ -38,7 +39,7 @@ interface PlansResponse {
   plans: Plans;
 }
 
-export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPlan }: PaymentModalProps) {
+export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPlan, onPaymentSuccess }: PaymentModalProps) {
   const [selectedPlan, setSelectedPlan] = useState<string | null>(initialSelectedPlan || null);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [paymentStep, setPaymentStep] = useState<'select' | 'payment' | 'processing' | 'success'>('select');
@@ -121,6 +122,12 @@ export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPla
             title: "Payment Successful!",
             description: "Your subscription has been activated successfully.",
           });
+          // Call the payment success callback after a short delay
+          setTimeout(() => {
+            if (onPaymentSuccess) {
+              onPaymentSuccess();
+            }
+          }, 2000);
           return;
         } else if (data.status === 'failed') {
           setPaymentStep('payment');

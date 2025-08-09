@@ -43,6 +43,9 @@ export default function Landing() {
       setSelectedPlan(planName);
     }
     
+    // Mark that user chose payment route - they MUST complete payment
+    window.sessionStorage.setItem('payment_required', 'true');
+    
     if (user) {
       // User is logged in, open payment modal
       setIsPaymentModalOpen(true);
@@ -501,7 +504,7 @@ export default function Landing() {
         onAuthSuccess={() => {
           // If in payment flow, open payment modal after successful auth
           if (pendingPayment) {
-            setPendingPayment(false);
+            // Keep pendingPayment true until payment is completed
             setIsPaymentModalOpen(true);
           }
         }}
@@ -517,8 +520,20 @@ export default function Landing() {
         onClose={() => {
           setIsPaymentModalOpen(false);
           setSelectedPlan(null); // Clear selected plan when modal closes
+          setPendingPayment(false); // Allow redirect to dashboard when payment modal closes
+          // If user cancels payment but was in payment flow, they can't access dashboard
+          if (window.sessionStorage.getItem('payment_required') === 'true') {
+            // Keep payment_required flag - user must complete payment
+          }
         }}
         selectedPlan={selectedPlan}
+        onPaymentSuccess={() => {
+          // After successful payment, allow redirect to dashboard
+          window.sessionStorage.removeItem('payment_required'); // Clear payment requirement
+          setPendingPayment(false);
+          setIsPaymentModalOpen(false);
+          setSelectedPlan(null);
+        }}
       />
 
       <PricingModal 
