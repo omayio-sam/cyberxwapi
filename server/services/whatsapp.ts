@@ -483,10 +483,25 @@ class WhatsAppService {
       }
     }
 
+    // Only return QR code if it's fresh and user is not connected
+    let qrCode = null;
+    if (!isConnected && dbSession?.qrCode && dbSession?.qrExpiry) {
+      // Check if QR code hasn't expired (5 minutes validity)
+      if (new Date() < new Date(dbSession.qrExpiry)) {
+        qrCode = dbSession.qrCode;
+      } else {
+        // QR code expired, clear it from database
+        await storage.updateInstance(dbSession._id, {
+          qrCode: undefined,
+          qrExpiry: undefined
+        });
+      }
+    }
+
     return {
       isConnected,
       phoneNumber: dbSession?.phoneNumber || memorySession?.phoneNumber || null,
-      qrCode: dbSession?.qrCode || null,
+      qrCode,
     };
   }
 
