@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -55,14 +55,16 @@ export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPla
   const plans: Plans | null = plansData?.plans || null;
 
   // Update selected plan when prop changes and plans are loaded
-  if (initialSelectedPlan && selectedPlan !== initialSelectedPlan && plans) {
-    // Convert plan name to lowercase key for matching
-    const planKey = initialSelectedPlan.toLowerCase();
-    if (plans[planKey as keyof Plans]) {
-      setSelectedPlan(planKey);
-      setPaymentStep('payment'); // Skip plan selection if plan is already chosen
+  useEffect(() => {
+    if (initialSelectedPlan && selectedPlan !== initialSelectedPlan && plans) {
+      // Convert plan name to lowercase key for matching
+      const planKey = initialSelectedPlan.toLowerCase();
+      if (plans[planKey as keyof Plans]) {
+        setSelectedPlan(planKey);
+        setPaymentStep('payment'); // Skip plan selection if plan is already chosen
+      }
     }
-  }
+  }, [initialSelectedPlan, selectedPlan, plans]);
 
   // Initiate payment mutation
   const initiatePayment = useMutation({
