@@ -43,10 +43,8 @@ export default function Dashboard() {
 
   // Check if user needs to complete payment before accessing dashboard
   // Users who came through payment flow but haven't paid should be redirected back
-  if (subscription && subscription.status === 'trial' && 
-      window.sessionStorage.getItem('payment_required') === 'true') {
-    window.sessionStorage.removeItem('payment_required');
-    setLocation('/?payment=required');
+  if (window.sessionStorage.getItem('payment_required') === 'true') {
+    setLocation('/');
     return null;
   }
 

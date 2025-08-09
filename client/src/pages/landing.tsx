@@ -22,8 +22,12 @@ export default function Landing() {
   // Handle redirect to dashboard, but not if in payment flow
   useEffect(() => {
     if (user && !pendingPayment && !isPaymentModalOpen) {
-      const timer = setTimeout(() => setLocation('/dashboard'), 100);
-      return () => clearTimeout(timer);
+      // Check if user must complete payment before accessing dashboard
+      const paymentRequired = window.sessionStorage.getItem('payment_required') === 'true';
+      if (!paymentRequired) {
+        const timer = setTimeout(() => setLocation('/dashboard'), 100);
+        return () => clearTimeout(timer);
+      }
     }
   }, [user, pendingPayment, isPaymentModalOpen, setLocation]);
 
@@ -520,11 +524,8 @@ export default function Landing() {
         onClose={() => {
           setIsPaymentModalOpen(false);
           setSelectedPlan(null); // Clear selected plan when modal closes
-          setPendingPayment(false); // Allow redirect to dashboard when payment modal closes
-          // If user cancels payment but was in payment flow, they can't access dashboard
-          if (window.sessionStorage.getItem('payment_required') === 'true') {
-            // Keep payment_required flag - user must complete payment
-          }
+          setPendingPayment(false); // Reset pending payment state
+          // Don't remove payment_required flag on close - user must complete payment
         }}
         selectedPlan={selectedPlan}
         onPaymentSuccess={() => {
