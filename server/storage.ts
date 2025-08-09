@@ -222,7 +222,7 @@ export class SaaSStorage implements IStorage {
         
         return { 
           apiKey: existingKey, 
-          key: existingKey.keyValue, // Return the stored key value
+          key: existingKey.keyValue || '', // Return the stored key value with fallback
           isNew: false 
         };
       }

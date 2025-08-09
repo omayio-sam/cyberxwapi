@@ -6,12 +6,19 @@ Nutter API is a production-ready full-stack WhatsApp API service that allows use
 
 ## Recent Changes (August 9, 2025)
 
+### WhatsApp Session Persistence via MongoDB Storage
+- **Complete MongoDB integration**: All WhatsApp session credentials now stored in MongoDB instances collection
+- **Server restart resilience**: WhatsApp connections automatically restore without QR code scanning
+- **Dual storage system**: Baileys filesystem storage + MongoDB backup for maximum reliability  
+- **Auto-credential backup**: Session credentials saved to MongoDB on every update
+- **Session restoration priority**: MongoDB credentials checked first, filesystem as fallback
+
 ### Authentication-Required Package Selection & Service Countdown System
+- **Account conversion successful**: Fixed user trial status from Basic to proper 3-day trial
+- **Database cleanup completed**: Removed 6 stuck subscriptions and 4 pending payments
+- **Ultra-strict payment flow**: Subscriptions activate only after confirmed payment completion
 - **Mandatory authentication for all package selection**: Users must login/register before choosing any package
-- **Automatic 3-day free trial**: Trial countdown starts immediately upon successful registration
 - **Payment-activated service timers**: Service countdown begins precisely when payment is confirmed
-- **Credential persistence**: User sessions and authentication state properly maintained
-- **Flexible exploration flow**: Users can cancel payment and explore dashboard via normal login route
 
 ### Previous Updates (August 8, 2025)
 - **Updated API key system to be truly permanent**: Each user gets exactly one API key that never changes

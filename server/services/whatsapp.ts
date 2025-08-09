@@ -111,12 +111,43 @@ class WhatsAppService {
   }
 
   private async restoreSession(userId: string): Promise<void> {
+    // Try to restore from MongoDB first
+    const instance = await storage.getInstanceByUserId(userId);
+    if (instance?.sessionData) {
+      console.log(`Restoring session from MongoDB for user: ${userId}`);
+      
+      // Extract credentials from stored session data
+      if (instance.sessionData.creds && instance.sessionData.creds.me) {
+        this.sessions.set(userId, {
+          socket: null,
+          qr: null,
+          isConnected: instance.isConnected,
+          phoneNumber: instance.sessionData.creds.me.id?.split(':')[0] || instance.phoneNumber
+        });
+        console.log(`MongoDB session restored for user ${userId}`);
+        return;
+      }
+    }
+    
+    // Fallback to filesystem if MongoDB doesn't have session data
     const sessionPath = this.getSessionPath(userId);
     const { state } = await useMultiFileAuthState(sessionPath);
     
     // Check if we have valid credentials
     if (!state.creds || !state.creds.me) {
       throw new Error('No valid credentials found');
+    }
+    
+    // Store session data in MongoDB for future use
+    if (instance) {
+      await storage.updateInstance(instance._id, {
+        sessionData: {
+          creds: state.creds,
+          keys: state.keys
+        },
+        phoneNumber: state.creds.me.id?.split(':')[0] || undefined
+      });
+      console.log(`Session data backed up to MongoDB for user ${userId}`);
     }
     
     // Don't actually connect the socket here, just mark that session exists
@@ -131,20 +162,6 @@ class WhatsAppService {
   }
 
   private async autoRestoreSession(userId: string): Promise<void> {
-    const sessionPath = this.getSessionPath(userId);
-    
-    // Check if session files exist
-    if (!fs.existsSync(sessionPath)) {
-      throw new Error('No session files found');
-    }
-    
-    const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
-    
-    // Check if we have valid credentials
-    if (!state.creds || !state.creds.me) {
-      throw new Error('No valid credentials found');
-    }
-    
     // If there's already a session for this user, don't create another one
     if (this.sessions.has(userId)) {
       console.log(`Session already exists for user ${userId}, skipping auto-restore`);
@@ -153,9 +170,48 @@ class WhatsAppService {
     
     console.log(`Auto-restoring WhatsApp session for user: ${userId}`);
     
-    // Immediately set database status to connected with phone number from credentials
-    const phoneNumber = state.creds.me.id?.split(':')[0] || null;
     let instance = await storage.getInstanceByUserId(userId);
+    let sessionData = null;
+    let phoneNumber = null;
+    
+    // Try to restore from MongoDB first
+    if (instance?.sessionData?.creds?.me) {
+      console.log(`Using session data from MongoDB for user: ${userId}`);
+      sessionData = instance.sessionData;
+      phoneNumber = instance.sessionData.creds.me.id?.split(':')[0] || null;
+    } else {
+      // Fallback to filesystem if MongoDB doesn't have session data
+      const sessionPath = this.getSessionPath(userId);
+      
+      // Check if session files exist
+      if (!fs.existsSync(sessionPath)) {
+        throw new Error('No session files found in filesystem or MongoDB');
+      }
+      
+      const { state } = await useMultiFileAuthState(sessionPath);
+      
+      // Check if we have valid credentials
+      if (!state.creds || !state.creds.me) {
+        throw new Error('No valid credentials found');
+      }
+      
+      sessionData = {
+        creds: state.creds,
+        keys: state.keys
+      };
+      phoneNumber = state.creds.me.id?.split(':')[0] || null;
+      
+      // Store in MongoDB for future use
+      if (instance) {
+        await storage.updateInstance(instance._id, {
+          sessionData: sessionData,
+          phoneNumber: phoneNumber || undefined
+        });
+        console.log(`Session data migrated to MongoDB for user: ${userId}`);
+      }
+    }
+    
+    // Set database status to connected
     if (instance) {
       await storage.updateInstance(instance._id, {
         isConnected: true,
@@ -163,6 +219,7 @@ class WhatsAppService {
         qrCode: undefined,
         qrExpiry: undefined,
         status: 'active',
+        sessionData: sessionData // Ensure session data is stored
       });
       console.log(`Database status set to connected for user: ${userId}`);
     } else {
@@ -185,8 +242,14 @@ class WhatsAppService {
       }
     }
     
+    // Create custom auth state using MongoDB session data
+    const customAuth = {
+      creds: sessionData.creds,
+      keys: sessionData.keys || {}
+    };
+    
     const socket = makeWASocket({
-      auth: state,
+      auth: customAuth,
       printQRInTerminal: false,
       browser: ['CYBERX(API)', 'CYBERX(API)', 'Windows'],
     });
@@ -269,7 +332,26 @@ class WhatsAppService {
       }
     });
 
-    socket.ev.on('creds.update', saveCreds);
+    // Save credentials to MongoDB whenever they change
+    socket.ev.on('creds.update', async (creds) => {
+      console.log(`Updating credentials in MongoDB for user: ${userId}`);
+      try {
+        const instance = await storage.getInstanceByUserId(userId);
+        if (instance) {
+          await storage.updateInstance(instance._id, {
+            sessionData: {
+              creds: creds,
+              keys: sessionData.keys || {}
+            }
+          });
+          console.log(`Credentials updated in MongoDB for user: ${userId}`);
+        }
+      } catch (error) {
+        console.error(`Error updating credentials for user ${userId}:`, error);
+      }
+    });
+    
+    console.log(`Auto-restore session established for user: ${userId}`);
   }
 
   async initializeSession(userId: string): Promise<string | null> {
@@ -390,7 +472,28 @@ class WhatsAppService {
           }
         });
 
-        socket.ev.on('creds.update', saveCreds);
+        // Save credentials both to filesystem (Baileys requirement) and MongoDB (persistence)
+        socket.ev.on('creds.update', async (creds) => {
+          // Save to filesystem first (required by Baileys)
+          saveCreds(creds);
+          
+          // Then save to MongoDB for persistence across server restarts
+          console.log(`Saving credentials to MongoDB for user: ${userId}`);
+          try {
+            const instance = await storage.getInstanceByUserId(userId);
+            if (instance) {
+              await storage.updateInstance(instance._id, {
+                sessionData: {
+                  creds: creds,
+                  keys: instance.sessionData?.keys || {}
+                }
+              });
+              console.log(`Credentials saved to MongoDB for user: ${userId}`);
+            }
+          } catch (error) {
+            console.error(`Error saving credentials to MongoDB for user ${userId}:`, error);
+          }
+        });
       });
     } catch (error) {
       console.error('Error initializing WhatsApp session:', error);
