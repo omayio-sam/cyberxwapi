@@ -56,8 +56,22 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
       await register(data.email, data.password, data.confirmPassword);
       // Show subscription plans modal after successful registration
       setShowSubscriptionPlans(true);
-    } catch (error) {
-      // Error is handled in the auth hook
+    } catch (error: any) {
+      // Check if user already exists
+      if (error?.message?.includes('already exists')) {
+        // Switch to login mode and show message
+        registerForm.setError('email', { 
+          type: 'manual', 
+          message: 'User already registered. Redirecting to login...' 
+        });
+        // Auto-switch to login mode after a delay
+        setTimeout(() => {
+          setMode('login');
+          loginForm.setValue('email', data.email);
+          registerForm.reset();
+        }, 2000);
+      }
+      // Other errors are handled in the auth hook
     }
   };
 

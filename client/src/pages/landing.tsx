@@ -80,7 +80,7 @@ export default function Landing() {
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <Button 
-                  onClick={() => setIsFreeTrialModalOpen(true)}
+                  onClick={() => openAuthModal('register')}
                   size="lg"
                   className="bg-emerald-600 hover:bg-emerald-700 text-lg px-12 py-4 font-semibold"
                 >
