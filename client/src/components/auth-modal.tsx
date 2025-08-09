@@ -16,9 +16,10 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'login' | 'register';
+  onAuthSuccess?: () => void; // Callback for when auth is successful
 }
 
-export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalProps) {
+export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSuccess }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   
   // Update mode when initialMode changes
@@ -51,6 +52,10 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
     try {
       await login(data.email, data.password);
       onClose();
+      // Call success callback if provided (for payment flow)
+      if (onAuthSuccess) {
+        onAuthSuccess();
+      }
     } catch (error) {
       // Error is handled in the auth hook
     }
@@ -59,8 +64,14 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
   const handleRegister = async (data: RegisterRequest) => {
     try {
       await register(data.email, data.password, data.confirmPassword);
-      // Show subscription plans modal after successful registration
-      setShowSubscriptionPlans(true);
+      onClose();
+      // Call success callback if provided (for payment flow)
+      if (onAuthSuccess) {
+        onAuthSuccess();
+      } else {
+        // Show subscription plans modal after successful registration (normal flow)
+        setShowSubscriptionPlans(true);
+      }
     } catch (error: any) {
       // Check if user already exists
       if (error?.message?.includes('already exists')) {

@@ -15,10 +15,11 @@ export default function Landing() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [pendingPayment, setPendingPayment] = useState(false); // Track if user is in payment flow
   const { user } = useAuth();
 
-  // Redirect to dashboard if user is logged in
-  if (user) {
+  // Redirect to dashboard if user is logged in (but not if they're in payment flow)
+  if (user && !pendingPayment) {
     setTimeout(() => setLocation('/dashboard'), 0);
     return null;
   }
@@ -33,7 +34,8 @@ export default function Landing() {
       // User is logged in, open payment modal
       setIsPaymentModalOpen(true);
     } else {
-      // User not logged in, show register modal
+      // User not logged in, set pending payment and show register modal
+      setPendingPayment(true);
       setAuthMode('register');
       setIsAuthModalOpen(true);
     }
@@ -478,8 +480,18 @@ export default function Landing() {
 
       <AuthModal 
         isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setPendingPayment(false); // Reset pending payment if modal is closed
+        }}
         initialMode={authMode}
+        onAuthSuccess={() => {
+          // If in payment flow, open payment modal after successful auth
+          if (pendingPayment) {
+            setPendingPayment(false);
+            setIsPaymentModalOpen(true);
+          }
+        }}
       />
       
       <FreeTrialModal 
@@ -502,6 +514,7 @@ export default function Landing() {
           if (user) {
             setIsPaymentModalOpen(true);
           } else {
+            setPendingPayment(true);
             setAuthMode('register');
             setIsAuthModalOpen(true);
           }
