@@ -15,6 +15,7 @@ import { Smartphone, Clock, CheckCircle, AlertCircle, Loader2 } from "lucide-rea
 interface PaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
+  selectedPlan?: string | null;
 }
 
 interface Plan {
@@ -37,13 +38,19 @@ interface PlansResponse {
   plans: Plans;
 }
 
-export function PaymentModal({ isOpen, onClose }: PaymentModalProps) {
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPlan }: PaymentModalProps) {
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(initialSelectedPlan || null);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [paymentStep, setPaymentStep] = useState<'select' | 'payment' | 'processing' | 'success'>('select');
   const [checkoutRequestID, setCheckoutRequestID] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // Update selected plan when prop changes
+  if (initialSelectedPlan && selectedPlan !== initialSelectedPlan) {
+    setSelectedPlan(initialSelectedPlan);
+    setPaymentStep('payment'); // Skip plan selection if plan is already chosen
+  }
 
   // Fetch available plans
   const { data: plansData, isLoading: plansLoading } = useQuery<PlansResponse>({
@@ -198,9 +205,14 @@ export function PaymentModal({ isOpen, onClose }: PaymentModalProps) {
   };
 
   const handleClose = () => {
-    setSelectedPlan(null);
+    // Don't reset selectedPlan if it was passed as prop
+    if (!initialSelectedPlan) {
+      setSelectedPlan(null);
+      setPaymentStep('select');
+    } else {
+      setPaymentStep('payment');
+    }
     setPhoneNumber("");
-    setPaymentStep('select');
     setCheckoutRequestID(null);
     onClose();
   };

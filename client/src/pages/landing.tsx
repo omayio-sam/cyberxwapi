@@ -16,6 +16,7 @@ export default function Landing() {
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [pendingPayment, setPendingPayment] = useState(false); // Track if user is in payment flow
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null); // Track selected plan
   const { user } = useAuth();
 
   // Handle redirect to dashboard, but not if in payment flow
@@ -36,7 +37,12 @@ export default function Landing() {
     setIsAuthModalOpen(true);
   };
 
-  const handleChoosePackage = () => {
+  const handleChoosePackage = (planName?: string) => {
+    // Set the selected plan if provided
+    if (planName) {
+      setSelectedPlan(planName);
+    }
+    
     if (user) {
       // User is logged in, open payment modal
       setIsPaymentModalOpen(true);
@@ -219,7 +225,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={handleChoosePackage}
+                    onClick={() => handleChoosePackage('Standard')}
                   >
                     Choose Package
                   </Button>
@@ -302,7 +308,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={handleChoosePackage}
+                    onClick={() => handleChoosePackage('Quarterly')}
                   >
                     Choose Package
                   </Button>
@@ -327,7 +333,7 @@ export default function Landing() {
                   </div>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700 mb-4"
-                    onClick={handleChoosePackage}
+                    onClick={() => handleChoosePackage('Semi-Annual')}
                   >
                     Choose Package
                   </Button>
@@ -350,7 +356,7 @@ export default function Landing() {
                   </div>
                   <Button 
                     className="w-full bg-emerald-600 hover:bg-emerald-700 mb-4"
-                    onClick={handleChoosePackage}
+                    onClick={() => handleChoosePackage('Annual')}
                   >
                     Choose Package
                   </Button>
@@ -508,7 +514,11 @@ export default function Landing() {
 
       <PaymentModal 
         isOpen={isPaymentModalOpen}
-        onClose={() => setIsPaymentModalOpen(false)}
+        onClose={() => {
+          setIsPaymentModalOpen(false);
+          setSelectedPlan(null); // Clear selected plan when modal closes
+        }}
+        selectedPlan={selectedPlan}
       />
 
       <PricingModal 
@@ -517,6 +527,8 @@ export default function Landing() {
         onChoosePlan={(plan) => {
           // Close pricing modal first
           setIsPricingModalOpen(false);
+          // Set the selected plan
+          setSelectedPlan(plan);
           // Handle plan selection - open auth modal if not logged in
           if (user) {
             setIsPaymentModalOpen(true);
