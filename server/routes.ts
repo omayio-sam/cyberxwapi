@@ -97,21 +97,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Auto-create 3-day free trial subscription for new users
-      const trialPlan = {
-        name: 'Free Trial',
-        price: 0,
-        instances: 1,
-        duration: 3,
-        features: ['WhatsApp API Integration', 'QR Code Authentication', '3-Day Trial']
-      };
-
-      const subscription = await storage.createSubscription({
-        userId: user._id,
-        plan: trialPlan,
-        status: 'trial',
-        startDate: new Date(),
-        endDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000), // 3 days from now
-      });
+      await subscriptionService.createTrialSubscription(user._id);
 
       // Generate API key for the new trial user
       const { key, hash, prefix } = AuthService.generateApiKey();
@@ -122,7 +108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         keyValue: key, // Store the actual key value for permanent access
       });
 
-      console.log('Auto-created 3-day trial for new user:', user._id);
+      console.log('✅ Auto-created 3-day trial for new user:', user._id);
 
       // Generate JWT tokens
       const tokens = AuthService.generateTokens(user);
@@ -764,6 +750,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         error: 'Failed to send message: ' + (error instanceof Error ? error.message : 'Unknown error')
       });
+    }
+  });
+
+  // Convert account to trial (for fixing stuck accounts)
+  app.post('/api/subscription/convert-to-trial', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      const trialSubscription = await subscriptionService.convertToTrial(authReq.user.userId);
+      console.log('✅ Converted account to trial for user:', authReq.user.userId);
+      res.json({ 
+        message: 'Account converted to trial successfully',
+        subscription: trialSubscription
+      });
+    } catch (error: any) {
+      console.error('Convert to trial error:', error);
+      res.status(500).json({ message: 'Failed to convert account: ' + error.message });
     }
   });
 

@@ -48,24 +48,41 @@ export const SUBSCRIPTION_PLANS = {
 };
 
 export class SubscriptionService {
-  // Create a new subscription
-  async createSubscription(userId: string, planName: string): Promise<any> {
+  // Create a pending subscription (only activated after payment)
+  async createPendingSubscription(userId: string, planName: string): Promise<any> {
     const plan = SUBSCRIPTION_PLANS[planName as keyof typeof SUBSCRIPTION_PLANS];
     if (!plan) {
       throw new Error('Invalid subscription plan');
     }
 
-    const startDate = new Date();
-    const endDate = new Date(startDate.getTime() + (plan.duration * 24 * 60 * 60 * 1000));
-
     const subscription = new Subscription({
       userId,
       plan,
-      status: 'active',
-      startDate,
-      endDate,
-      autoRenew: false
+      status: 'pending_payment', // Not active until payment confirmed
+      startDate: null, // Will be set when payment confirms
+      endDate: null, // Will be set when payment confirms
+      autoRenew: false,
+      paymentStatus: 'pending'
     });
+
+    return await subscription.save();
+  }
+
+  // Activate subscription after successful payment
+  async activateSubscription(subscriptionId: string): Promise<any> {
+    const subscription = await Subscription.findById(subscriptionId);
+    if (!subscription) {
+      throw new Error('Subscription not found');
+    }
+
+    const plan = subscription.plan;
+    const startDate = new Date(); // Service starts exactly when payment confirms
+    const endDate = new Date(startDate.getTime() + (plan.duration * 24 * 60 * 60 * 1000));
+
+    subscription.status = 'active';
+    subscription.startDate = startDate;
+    subscription.endDate = endDate;
+    subscription.paymentStatus = 'paid';
 
     return await subscription.save();
   }
@@ -82,8 +99,8 @@ export class SubscriptionService {
       throw new Error('Invalid phone number format');
     }
 
-    // Create subscription first
-    const subscription = await this.createSubscription(userId, planName);
+    // Create pending subscription (not activated until payment confirms)
+    const subscription = await this.createPendingSubscription(userId, planName);
 
     // Create payment record
     const payment = new Payment({
@@ -157,27 +174,18 @@ export class SubscriptionService {
       payment.metadata = { ...payment.metadata, callback: callbackData };
       await payment.save();
 
-      // Activate subscription with precise timing
-      const subscription = await Subscription.findById(payment.subscriptionId);
-      if (subscription) {
-        const serviceStartDate = new Date();
-        const serviceEndDate = new Date(serviceStartDate.getTime() + subscription.plan.duration * 24 * 60 * 60 * 1000);
-        
-        subscription.status = 'active';
-        subscription.paymentId = payment._id;
-        subscription.startDate = serviceStartDate; // Start countdown from payment confirmation
-        subscription.endDate = serviceEndDate; // End exactly after plan duration
-        await subscription.save();
-        
+      // Activate subscription with precise timing - ONLY NOW does service start
+      const activatedSubscription = await this.activateSubscription(payment.subscriptionId);
+      if (activatedSubscription) {
         console.log('✅ PAYMENT SUCCESS - Service countdown started');
-        console.log('🏁 Service starts NOW:', serviceStartDate.toISOString());
-        console.log('⏰ Service expires at:', serviceEndDate.toISOString());
+        console.log('🏁 Service starts NOW:', activatedSubscription.startDate.toISOString());
+        console.log('⏰ Service expires at:', activatedSubscription.endDate.toISOString());
 
         // Update user instances limit if needed
-        await this.updateUserInstancesLimit(subscription.userId.toString(), subscription.plan.instances);
+        await this.updateUserInstancesLimit(activatedSubscription.userId.toString(), activatedSubscription.plan.instances);
       }
 
-      console.log('Payment successful for subscription:', subscription?._id);
+      console.log('Payment successful for subscription:', activatedSubscription?._id);
     } else {
       // Payment failed
       payment.status = 'failed';
@@ -185,10 +193,10 @@ export class SubscriptionService {
       payment.metadata = { ...payment.metadata, callback: callbackData };
       await payment.save();
 
-      // Mark subscription as expired
+      // Mark subscription as failed (never activated)
       const subscription = await Subscription.findById(payment.subscriptionId);
       if (subscription) {
-        subscription.status = 'expired';
+        subscription.status = 'payment_failed';
         await subscription.save();
       }
 
@@ -219,11 +227,11 @@ export class SubscriptionService {
     }
   }
 
-  // Get user's current subscription
+  // Get user's current subscription (only active and trial subscriptions count)
   async getUserSubscription(userId: string): Promise<any> {
     const subscription = await Subscription.findOne({
       userId,
-      status: { $in: ['trial', 'active'] }
+      status: { $in: ['trial', 'active'] } // Only return ACTIVE subscriptions, not pending_payment
     }).sort({ createdAt: -1 });
 
     if (!subscription) {
@@ -258,7 +266,7 @@ export class SubscriptionService {
     }
   }
 
-  // Create a trial subscription for new users
+  // Create a trial subscription for new users (activated immediately)
   async createTrialSubscription(userId: string): Promise<any> {
     // Check if user already has a trial or active subscription
     const existingSubscription = await this.getUserSubscription(userId);
@@ -267,19 +275,44 @@ export class SubscriptionService {
     }
 
     const trialPlan = SUBSCRIPTION_PLANS.trial;
-    const startDate = new Date();
+    const startDate = new Date(); // Trial starts immediately upon registration
     const endDate = new Date(startDate.getTime() + (trialPlan.duration * 24 * 60 * 60 * 1000));
 
     const subscription = new Subscription({
       userId,
       plan: trialPlan,
-      status: 'trial',
+      status: 'trial', // Trial is active immediately
       startDate,
       endDate,
-      paymentStatus: 'paid' // Trial is considered "paid" 
+      paymentStatus: 'free' // Trial is free
     });
 
+    console.log('✅ TRIAL CREATED - 3-day countdown started');
+    console.log('🏁 Trial starts NOW:', startDate.toISOString());
+    console.log('⏰ Trial expires at:', endDate.toISOString());
+
     return await subscription.save();
+  }
+
+  // Clean up failed/pending subscriptions for user
+  async cleanupFailedSubscriptions(userId: string): Promise<void> {
+    await Subscription.deleteMany({
+      userId,
+      status: { $in: ['pending_payment', 'payment_failed'] }
+    });
+    console.log('🧹 Cleaned up pending/failed subscriptions for user:', userId);
+  }
+
+  // Convert existing subscription to trial (for fixing stuck accounts)
+  async convertToTrial(userId: string): Promise<any> {
+    // First clean up any failed/pending subscriptions
+    await this.cleanupFailedSubscriptions(userId);
+
+    // Delete any existing active subscriptions
+    await Subscription.deleteMany({ userId });
+
+    // Create fresh trial subscription
+    return await this.createTrialSubscription(userId);
   }
 
   // Get subscription plans
