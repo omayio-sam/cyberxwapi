@@ -893,12 +893,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const authReq = req as AuthenticatedRequest;
     
     try {
+      console.log('🔄 Converting subscription to trial for user:', authReq.user.userId);
+      
       // Find current subscription
       const { Subscription } = require('@shared/schema');
       const currentSub = await Subscription.findOne({ 
         userId: authReq.user.userId, 
         status: { $in: ['active', 'trial'] } 
       });
+
+      console.log('📋 Current subscription found:', currentSub ? 'YES' : 'NO');
+      if (currentSub) {
+        console.log('   Current plan:', currentSub.plan?.name);
+        console.log('   Current status:', currentSub.status);
+      }
 
       if (currentSub) {
         // Convert to trial
@@ -913,20 +921,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         await currentSub.save();
         
-        console.log('✅ Converted subscription to trial:', {
-          userId: authReq.user.userId,
-          plan: trialPlan.name,
-          duration: trialPlan.duration,
-          endDate: trialEndDate
-        });
+        console.log('✅ Successfully converted subscription to trial:');
+        console.log('   User ID:', authReq.user.userId);
+        console.log('   Plan:', trialPlan.name);
+        console.log('   Duration:', trialPlan.duration, 'days');
+        console.log('   Start Date:', trialStartDate);
+        console.log('   End Date:', trialEndDate);
 
-        res.json({ success: true, message: 'Converted to trial subscription' });
+        res.json({ 
+          success: true, 
+          message: 'Converted to trial subscription',
+          trial: {
+            plan: trialPlan.name,
+            duration: trialPlan.duration,
+            startDate: trialStartDate,
+            endDate: trialEndDate
+          }
+        });
       } else {
+        console.log('❌ No subscription found to convert');
         res.status(404).json({ message: 'No subscription found' });
       }
     } catch (error) {
-      console.error('Failed to convert to trial:', error);
-      res.status(500).json({ message: 'Failed to convert subscription' });
+      console.error('❌ Failed to convert to trial:', error);
+      res.status(500).json({ message: 'Failed to convert subscription', error: error.message });
     }
   });
 
