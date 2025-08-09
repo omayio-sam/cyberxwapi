@@ -49,18 +49,17 @@ export default function Landing() {
       setSelectedPlan(planName);
     }
     
-    // Mark that user chose payment route - they MUST complete payment
-    window.sessionStorage.setItem('payment_required', 'true');
-    
-    if (user) {
-      // User is logged in, open payment modal directly
-      setIsPaymentModalOpen(true);
-    } else {
-      // User not logged in, set pending payment and show login modal (not register)
+    // ALWAYS require authentication for package selection
+    if (!user) {
+      // User not logged in - MUST authenticate first
       setPendingPayment(true);
-      setAuthMode('login');
+      setAuthMode('register'); // Default to register for new users choosing packages
       setIsAuthModalOpen(true);
+      return;
     }
+    
+    // User is authenticated - proceed with payment
+    setIsPaymentModalOpen(true);
   };
 
   return (

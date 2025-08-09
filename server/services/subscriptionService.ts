@@ -150,12 +150,21 @@ export class SubscriptionService {
       payment.metadata = { ...payment.metadata, callback: callbackData };
       await payment.save();
 
-      // Activate subscription
+      // Activate subscription with precise timing
       const subscription = await Subscription.findById(payment.subscriptionId);
       if (subscription) {
+        const serviceStartDate = new Date();
+        const serviceEndDate = new Date(serviceStartDate.getTime() + subscription.plan.duration * 24 * 60 * 60 * 1000);
+        
         subscription.status = 'active';
         subscription.paymentId = payment._id;
+        subscription.startDate = serviceStartDate; // Start countdown from payment confirmation
+        subscription.endDate = serviceEndDate; // End exactly after plan duration
         await subscription.save();
+        
+        console.log('✅ PAYMENT SUCCESS - Service countdown started');
+        console.log('🏁 Service starts NOW:', serviceStartDate.toISOString());
+        console.log('⏰ Service expires at:', serviceEndDate.toISOString());
 
         // Update user instances limit if needed
         await this.updateUserInstancesLimit(subscription.userId.toString(), subscription.plan.instances);

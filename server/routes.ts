@@ -96,9 +96,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: hashedPassword,
       });
 
-      // Don't auto-generate API key - user must have valid subscription first
+      // Auto-create 3-day free trial subscription for new users
+      const trialPlan = {
+        name: 'Free Trial',
+        price: 0,
+        instances: 1,
+        duration: 3,
+        features: ['WhatsApp API Integration', 'QR Code Authentication', '3-Day Trial']
+      };
 
-      // Don't auto-create instances or subscriptions - user must choose a plan first
+      const subscription = await storage.createSubscription({
+        userId: user._id,
+        plan: trialPlan,
+        status: 'trial',
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000), // 3 days from now
+      });
+
+      // Generate API key for the new trial user
+      const { key, hash, prefix } = AuthService.generateApiKey();
+      await storage.createApiKey({
+        userId: user._id,
+        keyHash: hash,
+        keyPrefix: prefix,
+        keyValue: key, // Store the actual key value for permanent access
+      });
+
+      console.log('Auto-created 3-day trial for new user:', user._id);
 
       // Generate JWT tokens
       const tokens = AuthService.generateTokens(user);

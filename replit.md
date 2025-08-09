@@ -4,9 +4,16 @@
 
 Nutter API is a production-ready full-stack WhatsApp API service that allows users to programmatically send WhatsApp messages through a simple REST API. The application features a modern landing page, user authentication system, WhatsApp account linking via QR code scanning, and permanent API key management. Users can register, link their WhatsApp account by scanning a QR code, receive a permanent API key that never changes, and use that key to send WhatsApp messages via REST endpoints.
 
-## Recent Changes (August 8, 2025)
+## Recent Changes (August 9, 2025)
 
-### Permanent API Key System
+### Authentication-Required Package Selection & Service Countdown System
+- **Mandatory authentication for all package selection**: Users must login/register before choosing any package
+- **Automatic 3-day free trial**: Trial countdown starts immediately upon successful registration
+- **Payment-activated service timers**: Service countdown begins precisely when payment is confirmed
+- **Credential persistence**: User sessions and authentication state properly maintained
+- **Flexible exploration flow**: Users can cancel payment and explore dashboard via normal login route
+
+### Previous Updates (August 8, 2025)
 - **Updated API key system to be truly permanent**: Each user gets exactly one API key that never changes
 - **Enhanced security with retrievable keys**: Users can access their permanent API key anytime from the dashboard
 - **Added keyValue field to schema**: API keys are now stored with their actual value for retrieval
