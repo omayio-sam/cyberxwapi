@@ -43,7 +43,10 @@ export default function Dashboard() {
 
   // Check if user needs to complete payment before accessing dashboard
   // Users who came through payment flow but haven't paid should be redirected back
-  if (window.sessionStorage.getItem('payment_required') === 'true') {
+  const paymentRequired = window.sessionStorage.getItem('payment_required') === 'true';
+  const bypassPayment = window.sessionStorage.getItem('bypass_payment') === 'true';
+  
+  if (paymentRequired && !bypassPayment) {
     setLocation('/');
     return null;
   }

@@ -39,6 +39,7 @@ export default function Landing() {
   const openAuthModal = (mode: 'login' | 'register') => {
     // Clear payment requirement when user uses normal auth route - they can explore the app
     window.sessionStorage.removeItem('payment_required');
+    window.sessionStorage.setItem('bypass_payment', 'true');
     setAuthMode(mode);
     setIsAuthModalOpen(true);
   };
@@ -48,6 +49,10 @@ export default function Landing() {
     if (planName) {
       setSelectedPlan(planName);
     }
+    
+    // Mark that user chose payment route - they MUST complete payment
+    window.sessionStorage.setItem('payment_required', 'true');
+    window.sessionStorage.removeItem('bypass_payment');
     
     // ALWAYS require authentication for package selection
     if (!user) {
