@@ -51,12 +51,12 @@ export default function Landing() {
     window.sessionStorage.setItem('payment_required', 'true');
     
     if (user) {
-      // User is logged in, open payment modal
+      // User is logged in, open payment modal directly
       setIsPaymentModalOpen(true);
     } else {
-      // User not logged in, set pending payment and show register modal
+      // User not logged in, set pending payment and show login modal (not register)
       setPendingPayment(true);
-      setAuthMode('register');
+      setAuthMode('login');
       setIsAuthModalOpen(true);
     }
   };
