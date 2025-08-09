@@ -13,7 +13,7 @@ interface PricingModalProps {
 export function PricingModal({ isOpen, onClose, onChoosePlan }: PricingModalProps) {
   const handleChoosePlan = (planName: string) => {
     onChoosePlan?.(planName);
-    onClose();
+    // Modal closes automatically when onChoosePlan is called
   };
 
   return (

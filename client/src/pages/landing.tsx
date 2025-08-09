@@ -28,6 +28,17 @@ export default function Landing() {
     setIsAuthModalOpen(true);
   };
 
+  const handleChoosePackage = () => {
+    if (user) {
+      // User is logged in, open payment modal
+      setIsPaymentModalOpen(true);
+    } else {
+      // User not logged in, show register modal
+      setAuthMode('register');
+      setIsAuthModalOpen(true);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
       {/* Header */}
@@ -199,7 +210,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={() => setIsPaymentModalOpen(true)}
+                    onClick={handleChoosePackage}
                   >
                     Choose Package
                   </Button>
@@ -242,7 +253,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={() => setIsPaymentModalOpen(true)}
+                    onClick={handleChoosePackage}
                   >
                     Choose Package
                   </Button>
@@ -282,7 +293,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={() => setIsPaymentModalOpen(true)}
+                    onClick={handleChoosePackage}
                   >
                     Choose Package
                   </Button>
@@ -307,7 +318,7 @@ export default function Landing() {
                   </div>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700 mb-4"
-                    onClick={() => setIsPaymentModalOpen(true)}
+                    onClick={handleChoosePackage}
                   >
                     Choose Package
                   </Button>
@@ -330,7 +341,7 @@ export default function Landing() {
                   </div>
                   <Button 
                     className="w-full bg-emerald-600 hover:bg-emerald-700 mb-4"
-                    onClick={() => setIsPaymentModalOpen(true)}
+                    onClick={handleChoosePackage}
                   >
                     Choose Package
                   </Button>
@@ -485,7 +496,9 @@ export default function Landing() {
         isOpen={isPricingModalOpen}
         onClose={() => setIsPricingModalOpen(false)}
         onChoosePlan={(plan) => {
-          // Handle plan selection - could open auth modal if not logged in
+          // Close pricing modal first
+          setIsPricingModalOpen(false);
+          // Handle plan selection - open auth modal if not logged in
           if (user) {
             setIsPaymentModalOpen(true);
           } else {
