@@ -1018,20 +1018,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
-  // Public API endpoint for sending messages - uses simple hex API keys
-  app.post('/api/send-message', 
+  // Global flexible API endpoint - accepts any method and content type
+  app.all('/api/send-message', 
     apiRateLimit.middleware(),
     authenticateApiKey,
     async (req, res) => {
       const authReq = req as AuthenticatedRequest;
       
-      console.log('📧 EXTERNAL MESSAGE REQUEST:');
-      console.log(`   → To: ${req.body.to}`);
-      console.log(`   → Message: ${req.body.message?.substring(0, 50)}...`);
-      console.log(`   → From External System: YES`);
+      console.log('🌍 GLOBAL API REQUEST FROM ANY SOURCE:');
+      console.log(`   → Method: ${req.method}`);
+      console.log(`   → Headers: ${JSON.stringify(req.headers, null, 2)}`);
+      console.log(`   → Raw Body: ${JSON.stringify(req.body)}`);
+      console.log(`   → Content-Type: ${req.get('content-type')}`);
+      
+      // Try to extract data from various sources
+      let requestData = req.body;
+      
+      // If body is string, try to parse as JSON
+      if (typeof requestData === 'string') {
+        try {
+          requestData = JSON.parse(requestData);
+        } catch (e) {
+          console.log('Body is not JSON, treating as text');
+        }
+      }
+      
+      // Extract from query parameters if body is empty
+      if (!requestData || Object.keys(requestData).length === 0) {
+        requestData = req.query;
+        console.log('Using query parameters as data source');
+      }
+      
+      console.log(`   → Processed Data: ${JSON.stringify(requestData)}`);
+      console.log(`   → To: ${requestData.to}`);
+      console.log(`   → Message: ${requestData.message?.substring(0, 50)}...`);
       
       try {
-        const validatedData = apiSendMessageSchema.parse(req.body);
+        // Flexible validation - try to extract to and message from various formats
+        let to = requestData.to || requestData.phone || requestData.number || requestData.recipient;
+        let message = requestData.message || requestData.text || requestData.msg || requestData.body;
+        
+        console.log(`   → Extracted TO: ${to}`);
+        console.log(`   → Extracted MESSAGE: ${message}`);
+        
+        if (!to || !message) {
+          return res.status(400).json({
+            success: false,
+            error: 'Missing required fields. Need "to" (phone number) and "message" (text). Accepted formats: to/phone/number/recipient for phone, message/text/msg/body for message'
+          });
+        }
+        
+        const validatedData = { to: String(to), message: String(message) };
 
         // Get user's instance to log the message
         const instance = await storage.getInstanceByUserId(authReq.user.userId);

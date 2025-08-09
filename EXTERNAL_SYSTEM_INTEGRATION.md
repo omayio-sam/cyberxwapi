@@ -1,22 +1,52 @@
-# External System Integration Guide for WhatsApp Business Server2
+# 🌍 GLOBAL API Integration Guide - Works with ANY System!
 
-## API Endpoint Configuration
+## ✅ Your API is NOW SUPER FLEXIBLE!
 
 **Base URL**: `http://localhost:5000` (or your deployed URL)
 **Endpoint**: `/api/send-message`
-**Method**: `POST`
+**Methods**: `POST`, `GET`, `PUT`, `PATCH`, `DELETE` - ALL METHODS WORK!
 
-## Required Headers
+## 🔑 API Key (Only Required Header)
 ```
-Content-Type: application/json
 X-API-Key: a8473577995450d2d83f213fcbc0150f2a0445814a36825b5389c0628133bfd6
 ```
 
-## Request Body Format
+## 📝 Flexible Data Formats (All Work!)
+
+### Option 1: JSON Body (Traditional)
 ```json
 {
   "to": "254716695593",
-  "message": "Your message text here"
+  "message": "Your message here"
+}
+```
+
+### Option 2: Alternative Field Names
+```json
+{
+  "phone": "254716695593",
+  "text": "Your message here"
+}
+```
+
+### Option 3: More Field Name Options
+```json
+{
+  "number": "254716695593",
+  "msg": "Your message here"
+}
+```
+
+### Option 4: Query Parameters (GET requests)
+```
+GET /api/send-message?to=254716695593&message=Hello%20World
+```
+
+### Option 5: Mixed Field Names
+```json
+{
+  "recipient": "254716695593",
+  "body": "Your message here"
 }
 ```
 
