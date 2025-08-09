@@ -502,14 +502,14 @@ export default function Landing() {
         isOpen={isAuthModalOpen}
         onClose={() => {
           setIsAuthModalOpen(false);
-          setPendingPayment(false); // Reset pending payment if modal is closed
+          // Don't reset pendingPayment here - let onAuthSuccess handle it
         }}
         initialMode={authMode}
         onAuthSuccess={() => {
           // If in payment flow, open payment modal after successful auth
           if (pendingPayment) {
-            // Keep pendingPayment true until payment is completed
             setIsPaymentModalOpen(true);
+            // Don't reset pendingPayment yet - keep it until payment is completed
           }
         }}
       />
