@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { AuthModal } from '@/components/auth-modal';
 import { FreeTrialModal } from '@/components/free-trial-modal';
 import { PaymentModal } from '@/components/payment-modal';
+import { PricingModal } from '@/components/pricing-modal';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function Landing() {
@@ -12,6 +13,7 @@ export default function Landing() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isFreeTrialModalOpen, setIsFreeTrialModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const { user } = useAuth();
 
@@ -87,7 +89,7 @@ export default function Landing() {
                   🚀 Start Free Trial
                 </Button>
                 <Button 
-                  onClick={() => window.location.href = '/pricing'}
+                  onClick={() => setIsPricingModalOpen(true)}
                   variant="outline" 
                   size="lg"
                   className="text-lg px-12 py-4 font-semibold border-2 border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white"
@@ -477,6 +479,20 @@ export default function Landing() {
       <PaymentModal 
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
+      />
+
+      <PricingModal 
+        isOpen={isPricingModalOpen}
+        onClose={() => setIsPricingModalOpen(false)}
+        onChoosePlan={(plan) => {
+          // Handle plan selection - could open auth modal if not logged in
+          if (user) {
+            setIsPaymentModalOpen(true);
+          } else {
+            setAuthMode('register');
+            setIsAuthModalOpen(true);
+          }
+        }}
       />
     </div>
   );
