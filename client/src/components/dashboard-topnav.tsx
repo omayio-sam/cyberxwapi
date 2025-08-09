@@ -89,66 +89,32 @@ export function DashboardTopNav({
   const getSubscriptionText = () => {
     if (!subscription) return 'Loading...';
     
+    const timeLeft = getTimeRemaining(subscription.endDate);
+    
+    if (timeLeft.expired) {
+      return 'Plan expired';
+    }
+    
     if (subscription.status === 'trial') {
-      const remainingDays = getDaysRemaining(subscription.endDate);
-      return `${remainingDays} day${remainingDays !== 1 ? 's' : ''} remaining`;
+      return `${timeLeft.days} day${timeLeft.days !== 1 ? 's' : ''} trial remaining`;
     }
     
     if (subscription.status === 'active') {
-      const remainingDays = getDaysRemaining(subscription.endDate);
-      return `${remainingDays} day${remainingDays !== 1 ? 's' : ''} remaining`;
+      const planName = subscription.plan?.name || 'Plan';
+      return `${planName}: ${timeLeft.days} day${timeLeft.days !== 1 ? 's' : ''} remaining`;
     }
     
     return 'Plan expired';
   };
 
-  const getCountdownDisplay = () => {
-    if (!subscription || subscription.status === 'expired') return null;
-    
-    const timeLeft = getTimeRemaining(subscription.endDate);
-    
-    if (timeLeft.expired) {
-      return (
-        <div className="flex items-center space-x-1 px-3 py-1 bg-red-100 text-red-800 rounded-full text-xs font-medium">
-          <Clock className="w-3 h-3" />
-          <span>Expired</span>
-        </div>
-      );
-    }
-    
-    const isTrialEnding = subscription.status === 'trial' && timeLeft.days <= 1;
-    const isPlanEnding = subscription.status === 'active' && timeLeft.days <= 3;
-    
-    const bgColor = isTrialEnding ? 'bg-red-100 text-red-800' : 
-                   isPlanEnding ? 'bg-orange-100 text-orange-800' : 
-                   subscription.status === 'trial' ? 'bg-orange-100 text-orange-800' : 
-                   'bg-green-100 text-green-800';
-    
-    return (
-      <div className={`flex items-center space-x-1 px-3 py-1 ${bgColor} rounded-full text-xs font-medium`}>
-        <Clock className="w-3 h-3" />
-        <span>
-          {timeLeft.days > 0 ? `${timeLeft.days}d ` : ''}
-          {timeLeft.hours.toString().padStart(2, '0')}:
-          {timeLeft.minutes.toString().padStart(2, '0')}:
-          {timeLeft.seconds.toString().padStart(2, '0')}
-          {subscription.status === 'trial' ? ' trial' : ' left'}
-        </span>
-      </div>
-    );
-  };
+
 
   return (
     <header className="bg-card border-b border-border shadow-sm z-20 relative">
       <div className="flex items-center justify-between px-4 py-3 lg:px-6">
 
-        {/* Center - Countdown Timer */}
-        <div className="flex-1 flex justify-center">
-          {getCountdownDisplay()}
-        </div>
-
         {/* Right side - User profile and actions */}
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 ml-auto">
 
           {/* User Profile Dropdown */}
           <DropdownMenu>

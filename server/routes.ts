@@ -855,13 +855,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const authReq = req as AuthenticatedRequest;
     
     try {
+      console.log('🔍 Getting subscription for user:', authReq.user.userId);
       const subscription = await subscriptionService.getUserSubscription(authReq.user.userId);
+      console.log('📋 Found subscription:', subscription ? 'YES' : 'NO');
+      
       if (!subscription) {
+        console.log('❌ No active subscription found');
         return res.json({ subscription: null });
       }
 
+      console.log('📊 Subscription details:');
+      console.log('   Status:', subscription.status);
+      console.log('   Plan:', subscription.plan?.name);
+      console.log('   Start:', subscription.startDate);
+      console.log('   End:', subscription.endDate);
+
       const remainingDays = subscriptionService.getRemainingDays(subscription);
       const instanceLimits = await subscriptionService.canAddInstance(authReq.user.userId);
+
+      console.log('⏰ Remaining days calculated:', remainingDays);
 
       res.json({
         subscription: {
