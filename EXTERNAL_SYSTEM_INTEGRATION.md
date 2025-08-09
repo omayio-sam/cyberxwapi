@@ -1,0 +1,83 @@
+# External System Integration Guide for WhatsApp Business Server2
+
+## API Endpoint Configuration
+
+**Base URL**: `http://localhost:5000` (or your deployed URL)
+**Endpoint**: `/api/send-message`
+**Method**: `POST`
+
+## Required Headers
+```
+Content-Type: application/json
+X-API-Key: a8473577995450d2d83f213fcbc0150f2a0445814a36825b5389c0628133bfd6
+```
+
+## Request Body Format
+```json
+{
+  "to": "254716695593",
+  "message": "Your message text here"
+}
+```
+
+## Phone Number Format
+- **Always use international format**: `254716695593`
+- **Don't use**: `+254716695593`, `0716695593`, or spaces/dashes
+- **Kenya numbers**: Remove leading `0` and add `254`
+
+## Example Working Request
+```bash
+curl -X POST "http://localhost:5000/api/send-message" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: a8473577995450d2d83f213fcbc0150f2a0445814a36825b5389c0628133bfd6" \
+  -d '{"to":"254716695593","message":"Test message from external system"}'
+```
+
+## Expected Response
+### Success (200 OK)
+```json
+{
+  "success": true,
+  "messageId": "3EB0A140313DE8C935D7D7"
+}
+```
+
+### Errors
+- **401**: Missing or invalid API key
+- **400**: WhatsApp session not connected
+- **429**: Rate limit exceeded
+- **500**: Server error
+
+## Configuration for WhatsApp Business Server2
+
+Based on your screenshot, configure:
+
+1. **API Key Field**: 
+   - Value: `a8473577995450d2d83f213fcbc0150f2a0445814a36825b5389c0628133bfd6`
+   - Format: Exactly as shown (no X-API-Key prefix in the value field)
+
+2. **Phone Number Field**: 
+   - Your number: `254734265579` (sender)
+   - Customer numbers: Use international format without `+`
+
+3. **Endpoint URL**: 
+   - Full URL: `http://localhost:5000/api/send-message`
+   - Method: POST
+
+## Testing Your External System
+
+If messages aren't sending, check:
+
+1. **Network**: Can your external system reach our server?
+2. **Headers**: Ensure `Content-Type: application/json` is set
+3. **Phone Format**: Use `254716695593`, not `+254716695593`
+4. **WhatsApp Status**: Ensure WhatsApp is connected (green status)
+
+## Debug Steps
+
+1. Check if requests are reaching our server (logs will show "🔑 EXTERNAL API CALL DETECTED")
+2. Verify API key is being sent correctly
+3. Ensure phone numbers are in correct format
+4. Check WhatsApp connection status
+
+Your API key is confirmed working - the issue is likely in configuration or request format.
