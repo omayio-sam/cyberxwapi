@@ -32,7 +32,7 @@ interface MessageHistory {
 export function MessagesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [currentPage, setCurentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
   const messagesPerPage = 20;
 
   const { data: messageHistory, isLoading: historyLoading, refetch } = useQuery<MessageHistory[]>({
@@ -319,7 +319,7 @@ export function MessagesPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setCurentPage(prev => Math.max(1, prev - 1))}
+                      onClick={() => setCurrentPage((prev: number) => Math.max(1, prev - 1))}
                       disabled={currentPage === 1}
                     >
                       Previous
@@ -332,7 +332,7 @@ export function MessagesPage() {
                             key={pageNum}
                             variant={currentPage === pageNum ? "default" : "outline"}
                             size="sm"
-                            onClick={() => setCurentPage(pageNum)}
+                            onClick={() => setCurrentPage(pageNum)}
                             className="w-10"
                           >
                             {pageNum}
@@ -343,7 +343,7 @@ export function MessagesPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => setCurentPage(prev => Math.min(totalPages, prev + 1))}
+                      onClick={() => setCurrentPage((prev: number) => Math.min(totalPages, prev + 1))}
                       disabled={currentPage === totalPages}
                     >
                       Next
