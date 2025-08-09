@@ -37,6 +37,8 @@ export default function Landing() {
   }
 
   const openAuthModal = (mode: 'login' | 'register') => {
+    // Clear payment requirement when user uses normal auth route - they can explore the app
+    window.sessionStorage.removeItem('payment_required');
     setAuthMode(mode);
     setIsAuthModalOpen(true);
   };
