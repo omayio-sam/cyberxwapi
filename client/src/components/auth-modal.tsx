@@ -51,11 +51,11 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
   const handleLogin = async (data: LoginRequest) => {
     try {
       await login(data.email, data.password);
-      onClose();
-      // Call success callback if provided (for payment flow)
+      // Call success callback first (for payment flow) before closing
       if (onAuthSuccess) {
         onAuthSuccess();
       }
+      onClose();
     } catch (error) {
       // Error is handled in the auth hook
     }
@@ -64,11 +64,12 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
   const handleRegister = async (data: RegisterRequest) => {
     try {
       await register(data.email, data.password, data.confirmPassword);
-      onClose();
-      // Call success callback if provided (for payment flow)
+      // Call success callback first if provided (for payment flow)
       if (onAuthSuccess) {
         onAuthSuccess();
+        onClose();
       } else {
+        onClose();
         // Show subscription plans modal after successful registration (normal flow)
         setShowSubscriptionPlans(true);
       }

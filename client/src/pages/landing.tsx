@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import { Phone, Smartphone, Shield, Zap, Check, Copy, CreditCard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,10 +18,17 @@ export default function Landing() {
   const [pendingPayment, setPendingPayment] = useState(false); // Track if user is in payment flow
   const { user } = useAuth();
 
-  // Redirect to dashboard if user is logged in (but not if they're in payment flow)
-  if (user && !pendingPayment) {
-    setTimeout(() => setLocation('/dashboard'), 0);
-    return null;
+  // Handle redirect to dashboard, but not if in payment flow
+  useEffect(() => {
+    if (user && !pendingPayment && !isPaymentModalOpen) {
+      const timer = setTimeout(() => setLocation('/dashboard'), 100);
+      return () => clearTimeout(timer);
+    }
+  }, [user, pendingPayment, isPaymentModalOpen, setLocation]);
+
+  // If user is logged in and in payment flow, stay on landing page
+  if (user && pendingPayment) {
+    // Stay on landing page while processing payment flow
   }
 
   const openAuthModal = (mode: 'login' | 'register') => {
