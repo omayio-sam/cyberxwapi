@@ -269,6 +269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userId: authReq.user.userId,
           keyHash: hash,
           keyPrefix: prefix,
+          keyValue: key, // Store the actual key value for permanent access
         });
         
         console.log('Auto-created trial subscription for user:', authReq.user.userId);
