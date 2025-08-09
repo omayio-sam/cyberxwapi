@@ -46,12 +46,6 @@ export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPla
   const { toast } = useToast();
   const { user } = useAuth();
 
-  // Update selected plan when prop changes
-  if (initialSelectedPlan && selectedPlan !== initialSelectedPlan) {
-    setSelectedPlan(initialSelectedPlan);
-    setPaymentStep('payment'); // Skip plan selection if plan is already chosen
-  }
-
   // Fetch available plans
   const { data: plansData, isLoading: plansLoading } = useQuery<PlansResponse>({
     queryKey: ['/api/subscription/plans'],
@@ -59,6 +53,16 @@ export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPla
   });
 
   const plans: Plans | null = plansData?.plans || null;
+
+  // Update selected plan when prop changes and plans are loaded
+  if (initialSelectedPlan && selectedPlan !== initialSelectedPlan && plans) {
+    // Convert plan name to lowercase key for matching
+    const planKey = initialSelectedPlan.toLowerCase();
+    if (plans[planKey as keyof Plans]) {
+      setSelectedPlan(planKey);
+      setPaymentStep('payment'); // Skip plan selection if plan is already chosen
+    }
+  }
 
   // Initiate payment mutation
   const initiatePayment = useMutation({
@@ -304,22 +308,22 @@ export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPla
                   className="w-full"
                   size="lg"
                 >
-                  Continue with {plans[selectedPlan as keyof Plans].name} Plan
+                  Continue with {plans[selectedPlan as keyof Plans]?.name || 'Selected'} Plan
                 </Button>
               </div>
             )}
           </div>
         )}
 
-        {paymentStep === 'payment' && selectedPlan && plans && (
+        {paymentStep === 'payment' && selectedPlan && plans && plans[selectedPlan as keyof Plans] && (
           <div className="space-y-6">
             <div className="text-center">
               <h3 className="text-xl font-semibold mb-2">
-                Complete Payment for {plans[selectedPlan as keyof Plans].name} Plan
+                Complete Payment for {plans[selectedPlan as keyof Plans]?.name || 'Selected'} Plan
               </h3>
               <p className="text-gray-600">
                 Amount: <span className="font-bold text-2xl text-primary">
-                  {formatPrice(plans[selectedPlan as keyof Plans].price)}
+                  {formatPrice(plans[selectedPlan as keyof Plans]?.price || 0)}
                 </span>
               </p>
             </div>
