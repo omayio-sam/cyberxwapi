@@ -37,6 +37,8 @@ interface DashboardTopNavProps {
   onGoBack?: () => void;
   onMobileMenuToggle?: () => void;
   onUpgrade?: () => void;
+  onProfile?: () => void;
+  onSettings?: () => void;
   isMobileMenuOpen?: boolean;
 }
 
@@ -47,6 +49,8 @@ export function DashboardTopNav({
   onGoBack, 
   onMobileMenuToggle, 
   onUpgrade,
+  onProfile,
+  onSettings,
   isMobileMenuOpen 
 }: DashboardTopNavProps) {
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -89,8 +93,8 @@ export function DashboardTopNav({
   const getSubscriptionText = () => {
     if (!subscription) return 'Loading...';
     
-    // The API returns { subscription: { ... } }, so we need to access the nested subscription
-    const subscriptionData = subscription.subscription || subscription;
+    // Handle the subscription data structure properly
+    const subscriptionData = subscription;
     
     if (!subscriptionData) return 'No subscription';
     
@@ -153,11 +157,11 @@ export function DashboardTopNav({
               <DropdownMenuSeparator />
               
               
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={onProfile}>
                 <User className="w-4 h-4 mr-2" />
                 Profile
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={onSettings}>
                 <Settings className="w-4 h-4 mr-2" />
                 Settings
               </DropdownMenuItem>

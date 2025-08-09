@@ -11,6 +11,7 @@ import { MessagesPage } from '@/components/dashboard-pages/messages';
 import { AnalyticsPage } from '@/components/dashboard-pages/analytics';
 import { WebhooksPage } from '@/components/dashboard-pages/webhooks';
 import { SettingsPage } from '@/components/dashboard-pages/settings';
+import { ProfilePage } from '@/components/dashboard-pages/profile';
 import { InstanceManagementPage } from '@/components/dashboard-pages/instance-management';
 import { PaymentModal } from '@/components/payment-modal';
 
@@ -65,6 +66,18 @@ export default function Dashboard() {
     setLocation('/');
   };
 
+  const handleProfileClick = () => {
+    setCurrentPage('profile');
+  };
+
+  const handleSettingsClick = () => {
+    setCurrentPage('settings');
+  };
+
+  const handleUpgradeClick = () => {
+    setIsPaymentModalOpen(true);
+  };
+
   const renderCurrentPage = () => {
     switch (currentPage) {
       case 'overview':
@@ -79,6 +92,8 @@ export default function Dashboard() {
         return <AnalyticsPage />;
       case 'webhooks':
         return <WebhooksPage />;
+      case 'profile':
+        return <ProfilePage />;
       case 'settings':
         return <SettingsPage />;
       case 'instances':
@@ -122,7 +137,9 @@ export default function Dashboard() {
           onLogout={handleLogout}
           onGoBack={handleGoBack}
           onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          onUpgrade={() => setIsPaymentModalOpen(true)}
+          onUpgrade={handleUpgradeClick}
+          onProfile={handleProfileClick}
+          onSettings={handleSettingsClick}
           isMobileMenuOpen={isMobileMenuOpen}
         />
         
