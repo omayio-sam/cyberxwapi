@@ -232,7 +232,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={() => handleChoosePackage('Standard')}
+                    onClick={() => handleChoosePackage('Basic')}
                   >
                     Choose Package
                   </Button>
@@ -275,7 +275,7 @@ export default function Landing() {
                   </ul>
                   <Button 
                     className="w-full bg-blue-600 hover:bg-blue-700"
-                    onClick={handleChoosePackage}
+                    onClick={() => handleChoosePackage('Standard')}
                   >
                     Choose Package
                   </Button>

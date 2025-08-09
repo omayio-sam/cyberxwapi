@@ -57,7 +57,7 @@ export function PaymentModal({ isOpen, onClose, selectedPlan: initialSelectedPla
 
   // Update selected plan when prop changes and plans are loaded
   useEffect(() => {
-    if (initialSelectedPlan && selectedPlan !== initialSelectedPlan && plans) {
+    if (initialSelectedPlan && selectedPlan !== initialSelectedPlan && plans && typeof initialSelectedPlan === 'string') {
       // Convert plan name to lowercase key for matching
       const planKey = initialSelectedPlan.toLowerCase();
       if (plans[planKey as keyof Plans]) {
