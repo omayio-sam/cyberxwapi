@@ -89,18 +89,23 @@ export function DashboardTopNav({
   const getSubscriptionText = () => {
     if (!subscription) return 'Loading...';
     
-    const timeLeft = getTimeRemaining(subscription.endDate);
+    // The API returns { subscription: { ... } }, so we need to access the nested subscription
+    const subscriptionData = subscription.subscription || subscription;
+    
+    if (!subscriptionData) return 'No subscription';
+    
+    const timeLeft = getTimeRemaining(subscriptionData.endDate);
     
     if (timeLeft.expired) {
       return 'Plan expired';
     }
     
-    if (subscription.status === 'trial') {
+    if (subscriptionData.status === 'trial') {
       return `${timeLeft.days} day${timeLeft.days !== 1 ? 's' : ''} trial remaining`;
     }
     
-    if (subscription.status === 'active') {
-      const planName = subscription.plan?.name || 'Plan';
+    if (subscriptionData.status === 'active') {
+      const planName = subscriptionData.plan?.name || 'Plan';
       return `${planName}: ${timeLeft.days} day${timeLeft.days !== 1 ? 's' : ''} remaining`;
     }
     

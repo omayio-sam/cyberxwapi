@@ -14,13 +14,15 @@ import { SettingsPage } from '@/components/dashboard-pages/settings';
 import { InstanceManagementPage } from '@/components/dashboard-pages/instance-management';
 import { PaymentModal } from '@/components/payment-modal';
 
-interface Subscription {
-  plan: {
-    name: string;
-    duration: number;
-  };
-  status: 'active' | 'trial' | 'expired';
-  endDate: string;
+interface SubscriptionResponse {
+  subscription: {
+    plan: {
+      name: string;
+      duration: number;
+    };
+    status: 'active' | 'trial' | 'expired';
+    endDate: string;
+  } | null;
 }
 
 export default function Dashboard() {
@@ -31,10 +33,12 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
 
   // Fetch user subscription data
-  const { data: subscription } = useQuery<Subscription>({
+  const { data: subscriptionResponse } = useQuery<SubscriptionResponse>({
     queryKey: ['/api/subscription/current'],
     enabled: !!user,
   });
+
+  const subscription = subscriptionResponse?.subscription;
 
   if (!user) {
     setLocation('/');
