@@ -14,8 +14,9 @@ async function fixUserAccount() {
     
     const db = client.db();
     
-    // Find user by email
-    const user = await db.collection('users').findOne({ email: 'test@example.com' });
+    // Find user by ID from the logs
+    const { ObjectId } = await import('mongodb');
+    const user = await db.collection('users').findOne({ _id: new ObjectId('6895e9731826427cf7e91134') });
     if (!user) {
       console.log('❌ User not found');
       return;
