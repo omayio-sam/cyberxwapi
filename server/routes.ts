@@ -1018,17 +1018,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
-  // Global flexible API endpoint - accepts any method and content type
+  // Ultra-flexible API endpoint - NO HEADERS REQUIRED! API key can be anywhere
   app.all('/api/send-message', 
     apiRateLimit.middleware(),
-    authenticateApiKey,
     async (req, res) => {
-      const authReq = req as AuthenticatedRequest;
-      
-      console.log('🌍 GLOBAL API REQUEST FROM ANY SOURCE:');
+      console.log('🌍 ULTRA-FLEXIBLE API - NO HEADERS REQUIRED:');
       console.log(`   → Method: ${req.method}`);
       console.log(`   → Headers: ${JSON.stringify(req.headers, null, 2)}`);
       console.log(`   → Raw Body: ${JSON.stringify(req.body)}`);
+      console.log(`   → Query: ${JSON.stringify(req.query)}`);
       console.log(`   → Content-Type: ${req.get('content-type')}`);
       
       // Try to extract data from various sources
@@ -1043,15 +1041,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Extract from query parameters if body is empty
-      if (!requestData || Object.keys(requestData).length === 0) {
-        requestData = req.query;
-        console.log('Using query parameters as data source');
+      // Merge query parameters with body data
+      requestData = { ...requestData, ...req.query };
+      
+      console.log(`   → Merged Data: ${JSON.stringify(requestData)}`);
+      
+      // Extract API key from multiple sources (NO HEADERS REQUIRED!)
+      let apiKey = requestData.api_key || 
+                   requestData.apikey || 
+                   requestData.key || 
+                   requestData.token ||
+                   req.headers['x-api-key'] ||
+                   req.headers['authorization']?.replace('Bearer ', '');
+      
+      console.log(`   → API Key Found: ${apiKey ? 'YES' : 'NO'}`);
+      
+      if (!apiKey) {
+        return res.status(401).json({
+          success: false,
+          error: 'API key required. Include it as: api_key, apikey, key, or token in body/query, or X-API-Key header'
+        });
       }
       
-      console.log(`   → Processed Data: ${JSON.stringify(requestData)}`);
-      console.log(`   → To: ${requestData.to}`);
-      console.log(`   → Message: ${requestData.message?.substring(0, 50)}...`);
+      // Authenticate the API key manually
+      let authenticatedUser;
+      try {
+        const apiKeyData = await storage.getApiKeyByValue(apiKey);
+        if (!apiKeyData) {
+          return res.status(401).json({
+            success: false,
+            error: 'Invalid API key'
+          });
+        }
+        
+        const user = await storage.getUserById(apiKeyData.userId);
+        if (!user) {
+          return res.status(401).json({
+            success: false,
+            error: 'User not found'
+          });
+        }
+        
+        authenticatedUser = user;
+        console.log(`   → User Authenticated: ${user.email}`);
+      } catch (error) {
+        return res.status(401).json({
+          success: false,
+          error: 'Authentication failed'
+        });
+      }
       
       try {
         // Flexible validation - try to extract to and message from various formats
@@ -1064,14 +1102,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!to || !message) {
           return res.status(400).json({
             success: false,
-            error: 'Missing required fields. Need "to" (phone number) and "message" (text). Accepted formats: to/phone/number/recipient for phone, message/text/msg/body for message'
+            error: 'Missing required fields. Need "to" (phone number) and "message" (text). API key can be: api_key/apikey/key/token in body/query'
           });
         }
         
         const validatedData = { to: String(to), message: String(message) };
 
         // Get user's instance to log the message
-        const instance = await storage.getInstanceByUserId(authReq.user.userId);
+        const instance = await storage.getInstanceByUserId(authenticatedUser._id);
         if (!instance) {
           return res.status(400).json({ 
             success: false, 
@@ -1079,11 +1117,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
         
+        // Find the API key data for logging
+        const apiKeyData = await storage.getApiKeyByValue(apiKey);
+        
         // Create message history entry
         const messageEntry = await storage.createMessageHistory({
-          userId: authReq.user.userId,
+          userId: authenticatedUser._id,
           instanceId: instance._id,
-          apiKeyId: (req as any).apiKeyId,
+          apiKeyId: apiKeyData!._id,
           recipient: validatedData.to,
           message: validatedData.message,
           status: 'pending',
@@ -1092,7 +1133,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           // Send the message
           const result = await whatsappService.sendMessage(
-            authReq.user.userId,
+            authenticatedUser._id,
             validatedData.to,
             validatedData.message
           );
@@ -1105,30 +1146,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
 
           // Update API key usage statistics and user activity
-          const activeApiKey = await storage.getApiKeyById((req as any).apiKeyId);
-          if (activeApiKey) {
-            await storage.updateApiKey((req as any).apiKeyId, {
-              creditsUsed: (activeApiKey.creditsUsed || 0) + 1,
+          if (apiKeyData) {
+            await storage.updateApiKey(apiKeyData._id, {
+              creditsUsed: (apiKeyData.creditsUsed || 0) + 1,
               lastUsedAt: new Date()
             });
           }
 
           // Update user's last activity
-          await storage.updateUser(authReq.user.userId, {
+          await storage.updateUser(authenticatedUser._id, {
             lastLoginAt: new Date()
           });
 
-          console.log('✅ External API message sent - System updated:', {
+          console.log('✅ ULTRA-FLEXIBLE API message sent - NO HEADERS REQUIRED:', {
             messageId: result.messageId,
-            userId: authReq.user.userId,
+            userId: authenticatedUser._id,
             recipient: validatedData.to,
-            source: 'External API with cyber-x key',
+            source: 'Ultra-flexible API - NO headers required',
             timestamp: new Date().toISOString()
           });
 
-          res.json({
+          return res.json({
             success: true,
             messageId: result.messageId,
+            status: 'sent',
+            to: validatedData.to,
+            message: validatedData.message
           });
         } catch (sendError) {
           // Update message status with error

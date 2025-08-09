@@ -50,6 +50,41 @@ GET /api/send-message?to=254716695593&message=Hello%20World
 }
 ```
 
+## 🔥 NO HEADERS REQUIRED! (NEW FEATURE)
+
+Your external system can now include the API key directly in the request:
+
+### API Key in JSON Body
+```json
+{
+  "api_key": "a8473577995450d2d83f213fcbc0150f2a0445814a36825b5389c0628133bfd6",
+  "to": "254716695593",
+  "message": "Your message here"
+}
+```
+
+### API Key with Alternative Names
+```json
+{
+  "apikey": "your-api-key",
+  "phone": "254716695593", 
+  "text": "Message"
+}
+```
+
+### API Key in Query Parameters
+```
+GET /api/send-message?key=your-api-key&to=254716695593&message=Hello
+```
+
+### Supported API Key Field Names:
+- `api_key`
+- `apikey`  
+- `key`
+- `token`
+
+The API will automatically detect and use the API key from any of these sources!
+
 ## Phone Number Format
 - **Always use international format**: `254716695593`
 - **Don't use**: `+254716695593`, `0716695593`, or spaces/dashes

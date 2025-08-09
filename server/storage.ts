@@ -596,6 +596,28 @@ export class SaaSStorage implements IStorage {
       console.error('Error updating message status:', error);
     }
   }
+
+  // Get API key by its value (for ultra-flexible authentication)
+  async getApiKeyByValue(keyValue: string): Promise<ApiKeyType | null> {
+    try {
+      const apiKey = await ApiKey.findOne({ keyValue: keyValue });
+      return apiKey ? convertObjectId(apiKey.toObject()) : null;
+    } catch (error) {
+      console.error('Error finding API key by value:', error);
+      return null;
+    }
+  }
+
+  // Get user by ID  
+  async getUserById(userId: string): Promise<UserType | null> {
+    try {
+      const user = await User.findById(userId);
+      return user ? convertObjectId(user.toObject()) : null;
+    } catch (error) {
+      console.error('Error finding user by ID:', error);
+      return null;
+    }
+  }
 }
 
 export const storage = new SaaSStorage();
