@@ -1025,6 +1025,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     async (req, res) => {
       const authReq = req as AuthenticatedRequest;
       
+      console.log('📧 EXTERNAL MESSAGE REQUEST:');
+      console.log(`   → To: ${req.body.to}`);
+      console.log(`   → Message: ${req.body.message?.substring(0, 50)}...`);
+      console.log(`   → From External System: YES`);
+      
       try {
         const validatedData = apiSendMessageSchema.parse(req.body);
 

@@ -42,18 +42,14 @@ export async function authenticateApiKey(req: Request, res: Response, next: Next
   }
 
   try {
-    console.log('Authenticating API key:', apiKey.substring(0, 10) + '...');
+    console.log('🔑 EXTERNAL API CALL DETECTED:', apiKey.substring(0, 10) + '...');
+    console.log('📱 Request from external system at:', new Date().toISOString());
     
     // Get all API keys from storage
     const allApiKeys = await storage.getAllApiKeys();
     let apiKeyData = null;
     
     console.log(`Checking ${allApiKeys.length} API keys in database`);
-    
-    // Debug: log each API key details
-    allApiKeys.forEach((key, index) => {
-      console.log(`API Key ${index + 1}: prefix=${key.keyPrefix}, hasKeyValue=${!!key.keyValue}, isActive=${key.isActive}`);
-    });
     
     for (const storedKey of allApiKeys) {
       // First, try direct keyValue match (for permanent API keys)
