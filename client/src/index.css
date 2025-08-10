@@ -191,6 +191,121 @@ body {
   gap: clamp(0.5rem, 2vw, 1rem);
 }
 
+/* Responsive icon sizes with relative units */
+.w-responsive-icon {
+  width: clamp(1.25rem, 2vw, 1.5rem);
+  height: clamp(1.25rem, 2vw, 1.5rem);
+}
+
+.w-responsive-icon-sm {
+  width: clamp(1rem, 1.5vw, 1.25rem);
+  height: clamp(1rem, 1.5vw, 1.25rem);
+}
+
+/* Responsive padding utilities */
+.p-responsive-xs { padding: clamp(0.25rem, 1vw, 0.5rem); }
+.p-responsive-sm { padding: clamp(0.5rem, 1.5vw, 0.75rem); }
+.p-responsive-md { padding: clamp(0.75rem, 2vw, 1.5rem); }
+.p-responsive-lg { padding: clamp(1rem, 3vw, 2rem); }
+.p-responsive-xl { padding: clamp(1.5rem, 4vw, 3rem); }
+
+/* Responsive margin utilities */
+.m-responsive-xs { margin: clamp(0.25rem, 1vw, 0.5rem); }
+.m-responsive-sm { margin: clamp(0.5rem, 1.5vw, 0.75rem); }
+.m-responsive-md { margin: clamp(0.75rem, 2vw, 1.5rem); }
+.m-responsive-lg { margin: clamp(1rem, 3vw, 2rem); }
+.m-responsive-xl { margin: clamp(1.5rem, 4vw, 3rem); }
+
+/* Responsive gap utilities */
+.gap-responsive-xs { gap: clamp(0.25rem, 1vw, 0.5rem); }
+.gap-responsive-sm { gap: clamp(0.5rem, 1.5vw, 0.75rem); }
+.gap-responsive-md { gap: clamp(0.75rem, 2vw, 1.5rem); }
+.gap-responsive-lg { gap: clamp(1rem, 3vw, 2rem); }
+.gap-responsive-xl { gap: clamp(1.5rem, 4vw, 3rem); }
+
+/* Enhanced Card Responsive Layouts */
+.card-responsive {
+  padding: clamp(1rem, 2.5vw, 2rem);
+  margin-bottom: clamp(0.75rem, 1.5vw, 1.5rem);
+}
+
+/* Mobile-optimized layouts for small devices */
+@media screen and (max-width: 480px) {
+  .grid-responsive {
+    grid-template-columns: 1fr;
+    gap: clamp(0.5rem, 2vw, 0.75rem);
+  }
+  
+  .grid-responsive-auto {
+    grid-template-columns: 1fr;
+    gap: clamp(0.5rem, 2vw, 0.75rem);
+  }
+  
+  .container-responsive {
+    padding-left: clamp(0.5rem, 3vw, 1rem);
+    padding-right: clamp(0.5rem, 3vw, 1rem);
+  }
+}
+
+/* Tablet optimizations */
+@media screen and (min-width: 481px) and (max-width: 768px) {
+  .grid-responsive {
+    grid-template-columns: 1fr;
+    gap: clamp(0.75rem, 2.5vw, 1rem);
+  }
+  
+  .grid-responsive-auto {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: clamp(0.75rem, 2.5vw, 1rem);
+  }
+  
+  .container-responsive {
+    padding-left: clamp(1rem, 4vw, 1.5rem);
+    padding-right: clamp(1rem, 4vw, 1.5rem);
+  }
+}
+
+/* Desktop optimizations */
+@media screen and (min-width: 769px) {
+  .grid-responsive {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: clamp(1rem, 3vw, 1.5rem);
+  }
+  
+  .grid-responsive-auto {
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: clamp(1rem, 3vw, 1.5rem);
+  }
+  
+  .container-responsive {
+    padding-left: clamp(1.5rem, 5vw, 2rem);
+    padding-right: clamp(1.5rem, 5vw, 2rem);
+  }
+}
+
+/* Large desktop optimizations */
+@media screen and (min-width: 1200px) {
+  .grid-responsive {
+    grid-template-columns: repeat(2, 1fr);
+    gap: clamp(1.5rem, 3vw, 2rem);
+  }
+  
+  .grid-responsive-auto {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    max-width: 1200px;
+    gap: clamp(1.5rem, 3vw, 2rem);
+  }
+}
+
+/* Ultra-wide screen optimizations */
+@media screen and (min-width: 1441px) {
+  .grid-responsive-auto {
+    max-width: 1400px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
 /* Touch-Friendly Interactive Elements */
 @media (hover: none) and (pointer: coarse) {
   button, 
