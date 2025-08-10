@@ -277,7 +277,7 @@ export function InstanceManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 overflow-x-hidden max-w-full">
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-slate-900">Instance Management</h1>
@@ -338,23 +338,24 @@ export function InstanceManagementPage() {
 
       {/* Instances List */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center space-x-2">
               <Smartphone className="w-5 h-5" />
-              <span>WhatsApp Instances</span>
+              <span className="text-xl">WhatsApp Instances</span>
             </div>
             <Button 
               size="sm" 
               onClick={() => addInstanceMutation.mutate()}
               disabled={!canAddMore || addInstanceMutation.isPending}
+              className="w-full sm:w-auto"
             >
               <Plus className="w-4 h-4 mr-2" />
               {addInstanceMutation.isPending ? 'Adding...' : 'Add Instance'}
             </Button>
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-hidden max-w-full">
           {isLoading ? (
             <div className="space-y-4">
               {[...Array(3)].map((_, i) => (
@@ -374,66 +375,129 @@ export function InstanceManagementPage() {
               </Button>
             </div>
           ) : (
-            <div className="w-full">
-              <Table className="table-borderless">
-                <TableHeader>
-                  <TableRow className="border-none hover:bg-transparent">
-                    <TableHead className="text-foreground font-semibold">Instance</TableHead>
-                    <TableHead className="text-foreground font-semibold">Phone Number</TableHead>
-                    <TableHead className="text-foreground font-semibold">Status</TableHead>
-                    <TableHead className="text-foreground font-semibold">When Linked</TableHead>
-                    <TableHead className="text-foreground font-semibold text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {instances.map((instance) => (
-                    <TableRow key={instance.id} className="border-none hover:bg-muted/50">
-                      <TableCell className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
-                        {instance.displayName}
-                      </TableCell>
-                      <TableCell className="text-foreground">
-                        <div className="flex items-center space-x-2">
-                          {getStatusIcon(instance.status)}
-                          <span className="font-medium">{instance.phoneNumber}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {getStatusBadge(instance.status)}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {instance.lastConnected ? formatDate(instance.lastConnected) : 'Not connected'}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end space-x-2">
-                          {instance.status !== 'connected' && instance.canReconnect && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => generateQRMutation.mutate(instance.instanceId)}
-                              disabled={isGeneratingQR}
-                            >
-                              <QrCode className="w-4 h-4 mr-2" />
-                              Generate QR
-                            </Button>
-                          )}
-                          
-                          {instance.status === 'connected' && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => disconnectInstanceMutation.mutate(instance.instanceId)}
-                              disabled={disconnectInstanceMutation.isPending}
-                            >
-                              <XCircle className="w-4 h-4 mr-2" />
-                              Disconnect
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
+            <div className="w-full overflow-x-hidden max-w-full">
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <Table className="table-borderless min-w-full">
+                  <TableHeader>
+                    <TableRow className="border-none hover:bg-transparent">
+                      <TableHead className="text-foreground font-semibold min-w-[100px]">Instance</TableHead>
+                      <TableHead className="text-foreground font-semibold min-w-[140px]">Phone Number</TableHead>
+                      <TableHead className="text-foreground font-semibold min-w-[100px]">Status</TableHead>
+                      <TableHead className="text-foreground font-semibold min-w-[140px]">When Linked</TableHead>
+                      <TableHead className="text-foreground font-semibold text-right min-w-[120px]">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {instances.map((instance) => (
+                      <TableRow key={instance.id} className="border-none hover:bg-muted/50">
+                        <TableCell className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
+                          {instance.displayName}
+                        </TableCell>
+                        <TableCell className="text-foreground">
+                          <div className="flex items-center space-x-2">
+                            {getStatusIcon(instance.status)}
+                            <span className="font-medium truncate">{instance.phoneNumber}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {getStatusBadge(instance.status)}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {instance.lastConnected ? formatDate(instance.lastConnected) : 'Not connected'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end space-x-2">
+                            {instance.status !== 'connected' && instance.canReconnect && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => generateQRMutation.mutate(instance.instanceId)}
+                                disabled={isGeneratingQR}
+                              >
+                                <QrCode className="w-4 h-4 mr-2" />
+                                Generate QR
+                              </Button>
+                            )}
+                            
+                            {instance.status === 'connected' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => disconnectInstanceMutation.mutate(instance.instanceId)}
+                                disabled={disconnectInstanceMutation.isPending}
+                              >
+                                <XCircle className="w-4 h-4 mr-2" />
+                                Disconnect
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="md:hidden space-y-4">
+                {instances.map((instance) => (
+                  <Card key={instance.id} className="p-4 border border-border">
+                    <div className="space-y-3">
+                      {/* Header Row */}
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
+                            {instance.displayName}
+                          </span>
+                          {getStatusBadge(instance.status)}
+                        </div>
+                      </div>
+                      
+                      {/* Phone Number Row */}
+                      <div className="flex items-center space-x-2">
+                        {getStatusIcon(instance.status)}
+                        <span className="font-medium text-foreground break-all">{instance.phoneNumber}</span>
+                      </div>
+                      
+                      {/* Date Row */}
+                      <div className="text-sm text-muted-foreground">
+                        <span className="font-medium">When Linked: </span>
+                        {instance.lastConnected ? formatDate(instance.lastConnected) : 'Not connected'}
+                      </div>
+                      
+                      {/* Actions Row */}
+                      <div className="flex flex-wrap gap-2">
+                        {instance.status !== 'connected' && instance.canReconnect && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => generateQRMutation.mutate(instance.instanceId)}
+                            disabled={isGeneratingQR}
+                            className="flex-1 min-w-[120px]"
+                          >
+                            <QrCode className="w-4 h-4 mr-2" />
+                            Generate QR
+                          </Button>
+                        )}
+                        
+                        {instance.status === 'connected' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => disconnectInstanceMutation.mutate(instance.instanceId)}
+                            disabled={disconnectInstanceMutation.isPending}
+                            className="flex-1 min-w-[120px]"
+                          >
+                            <XCircle className="w-4 h-4 mr-2" />
+                            Disconnect
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
             </div>
           )}
         </CardContent>
