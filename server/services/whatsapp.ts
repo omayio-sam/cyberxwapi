@@ -365,7 +365,7 @@ class WhatsAppService {
     console.log(`Auto-restore session established for user: ${userId}`);
   }
 
-  async initializeSession(userId: string): Promise<string | null> {
+  async initializeSession(userId: string, usePairCode: boolean = false, phoneNumber?: string): Promise<{ qrCode?: string; pairCode?: string } | null> {
     // Ensure service is initialized
     await this.initialize();
     
@@ -378,9 +378,32 @@ class WhatsAppService {
         printQRInTerminal: false,
         browser: ['CYBERX(API)', 'CYBERX(API)', 'Windows'],
         qrTimeout: 60000, // 60 seconds timeout for QR generation
+        generateHighQualityLinkPreview: true,
+        patchMessageBeforeSending: (message) => {
+          const requiresPatch = !!(
+            message.buttonsMessage ||
+            message.templateMessage ||
+            message.listMessage
+          );
+          if (requiresPatch) {
+            message = {
+              viewOnceMessage: {
+                message: {
+                  messageContextInfo: {
+                    deviceListMetadataVersion: 2,
+                    deviceListMetadata: {},
+                  },
+                  ...message,
+                },
+              },
+            };
+          }
+          return message;
+        },
       });
 
       let qrCode: string | null = null;
+      let pairCode: string | null = null;
       
       // Store session in memory immediately
       this.sessions.set(userId, {
@@ -390,48 +413,69 @@ class WhatsAppService {
         phoneNumber: null,
       });
 
-      // Return a promise that resolves when QR code is generated or connection established
+      // Return a promise that resolves when QR code/pair code is generated or connection established
       return new Promise((resolve, reject) => {
-        // Set a timeout to return existing QR code if available
+        // Set a timeout to return existing codes if available
         const timeout = setTimeout(() => {
           const session = this.sessions.get(userId);
-          if (session?.qr) {
-            resolve(session.qr);
+          if (session?.qr || pairCode) {
+            resolve({ qrCode: session.qr || undefined, pairCode: pairCode || undefined });
           } else {
             resolve(null);
           }
-        }, 5000); // Wait 5 seconds for QR generation
+        }, 5000); // Wait 5 seconds for code generation
 
         socket.ev.on('connection.update', async (update) => {
           const { connection, lastDisconnect, qr } = update;
 
           if (qr) {
             try {
-              qrCode = await QRCode.toDataURL(qr);
-              
-              // Update in-memory session FIRST
-              const session = this.sessions.get(userId);
-              if (session) {
-                session.qr = qrCode;
-                session.isConnected = false; // Ensure we're marked as not connected while QR is active
+              if (usePairCode && phoneNumber) {
+                // Generate pair code instead of QR code
+                pairCode = await socket.requestPairingCode(phoneNumber);
+                
+                // Store pair code in database with expiry
+                const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+                const instance = await storage.getInstanceByUserId(userId);
+                if (instance) {
+                  await storage.updateInstance(instance._id, {
+                    pairCode,
+                    pairCodeExpiry: expiryTime,
+                    isConnected: false,
+                  });
+                }
+                
+                // Resolve the promise with the pair code
+                clearTimeout(timeout);
+                resolve({ pairCode });
+              } else {
+                // Generate QR code
+                qrCode = await QRCode.toDataURL(qr);
+                
+                // Update in-memory session FIRST
+                const session = this.sessions.get(userId);
+                if (session) {
+                  session.qr = qrCode;
+                  session.isConnected = false; // Ensure we're marked as not connected while QR is active
+                }
+                
+                // Store QR code in database with expiry
+                const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+                const instance = await storage.getInstanceByUserId(userId);
+                if (instance) {
+                  await storage.updateInstance(instance._id, {
+                    qrCode,
+                    qrExpiry: expiryTime,
+                    isConnected: false,
+                  });
+                }
+                
+                // Resolve the promise with the QR code
+                clearTimeout(timeout);
+                resolve({ qrCode });
               }
-              
-              // Store QR code in database with expiry
-              const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
-              const instance = await storage.getInstanceByUserId(userId);
-              if (instance) {
-                await storage.updateInstance(instance._id, {
-                  qrCode,
-                  qrExpiry: expiryTime,
-                  isConnected: false,
-                });
-              }
-              
-              // Resolve the promise with the QR code
-              clearTimeout(timeout);
-              resolve(qrCode);
             } catch (error) {
-              console.error('Error generating QR code:', error);
+              console.error('Error generating codes:', error);
               clearTimeout(timeout);
               reject(error);
             }
@@ -582,6 +626,7 @@ class WhatsAppService {
     isConnected: boolean;
     phoneNumber: string | null;
     qrCode: string | null;
+    pairCode: string | null;
   }> {
     // Ensure service is initialized
     await this.initialize();
@@ -612,18 +657,35 @@ class WhatsAppService {
       }
     }
 
-    // Only return QR code if it's fresh and user is not connected
+    // Only return codes if they're fresh and user is not connected
     let qrCode = null;
-    if (!isConnected && dbSession?.qrCode && dbSession?.qrExpiry) {
-      // Check if QR code hasn't expired (5 minutes validity)
-      if (new Date() < new Date(dbSession.qrExpiry)) {
-        qrCode = dbSession.qrCode;
-      } else {
-        // QR code expired, clear it from database
-        await storage.updateInstance(dbSession._id, {
-          qrCode: undefined,
-          qrExpiry: undefined
-        });
+    let pairCode = null;
+    
+    if (!isConnected && dbSession) {
+      // Check QR code
+      if (dbSession.qrCode && dbSession.qrExpiry) {
+        if (new Date() < new Date(dbSession.qrExpiry)) {
+          qrCode = dbSession.qrCode;
+        } else {
+          // QR code expired, clear it from database
+          await storage.updateInstance(dbSession._id, {
+            qrCode: undefined,
+            qrExpiry: undefined
+          });
+        }
+      }
+      
+      // Check pair code
+      if (dbSession.pairCode && dbSession.pairCodeExpiry) {
+        if (new Date() < new Date(dbSession.pairCodeExpiry)) {
+          pairCode = dbSession.pairCode;
+        } else {
+          // Pair code expired, clear it from database
+          await storage.updateInstance(dbSession._id, {
+            pairCode: undefined,
+            pairCodeExpiry: undefined
+          });
+        }
       }
     }
 
@@ -631,6 +693,7 @@ class WhatsAppService {
       isConnected,
       phoneNumber: memorySession?.phoneNumber || dbSession?.phoneNumber || null,
       qrCode,
+      pairCode,
     };
   }
 

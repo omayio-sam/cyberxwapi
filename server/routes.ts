@@ -381,16 +381,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
           isConnected: false,
           qrCode: undefined,
           qrExpiry: undefined,
+          pairCode: undefined,
+          pairCodeExpiry: undefined,
           phoneNumber: undefined
         });
       }
       
       console.log('Generating fresh QR code for user:', authReq.user.userId);
-      const qrCode = await whatsappService.initializeSession(authReq.user.userId);
-      res.json({ qrCode });
+      const result = await whatsappService.initializeSession(authReq.user.userId, false);
+      res.json({ qrCode: result?.qrCode || null });
     } catch (error) {
       console.error('QR generation error:', error);
       res.status(500).json({ message: 'Failed to generate QR code' });
+    }
+  });
+
+  // Generate pair code for WhatsApp connection
+  app.post('/api/whatsapp/generate-pair-code', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { phoneNumber } = req.body;
+    
+    try {
+      if (!phoneNumber) {
+        return res.status(400).json({ message: 'Phone number is required for pair code generation' });
+      }
+
+      // First clear any existing broken sessions and reset database status
+      await whatsappService.clearSession(authReq.user.userId);
+      
+      // Update instance status to disconnected before generating new pair code
+      const instance = await storage.getInstanceByUserId(authReq.user.userId);
+      if (instance) {
+        await storage.updateInstance(instance._id, {
+          isConnected: false,
+          qrCode: undefined,
+          qrExpiry: undefined,
+          pairCode: undefined,
+          pairCodeExpiry: undefined,
+          phoneNumber: undefined
+        });
+      }
+      
+      console.log('Generating fresh pair code for user:', authReq.user.userId, 'phone:', phoneNumber);
+      const result = await whatsappService.initializeSession(authReq.user.userId, true, phoneNumber);
+      res.json({ pairCode: result?.pairCode || null });
+    } catch (error) {
+      console.error('Pair code generation error:', error);
+      res.status(500).json({ message: 'Failed to generate pair code' });
     }
   });
 

@@ -36,6 +36,8 @@ const instanceSchema = new mongoose.Schema({
   sessionData: { type: mongoose.Schema.Types.Mixed },
   qrCode: { type: String },
   qrExpiry: { type: Date },
+  pairCode: { type: String },
+  pairCodeExpiry: { type: Date },
   status: { type: String, enum: ['active', 'inactive', 'expired'], default: 'inactive' },
   subscriptionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription' },
   webhookUrl: { type: String },

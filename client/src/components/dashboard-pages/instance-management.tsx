@@ -19,7 +19,9 @@ import {
   Activity,
   AlertTriangle,
   Info,
-  Timer
+  Timer,
+  Key,
+  Phone
 } from 'lucide-react';
 
 interface WhatsAppInstance {
@@ -31,6 +33,7 @@ interface WhatsAppInstance {
   status: 'connected' | 'disconnected' | 'pending';
   lastConnected?: string;
   qrCode?: string;
+  pairCode?: string;
   sessionData?: any;
   canReconnect?: boolean;
 }
@@ -108,8 +111,12 @@ function SubscriptionCountdown({ endDate, status }: { endDate: string, status: s
 
 export function InstanceManagementPage() {
   const [qrCode, setQrCode] = useState<string | null>(null);
+  const [pairCode, setPairCode] = useState<string | null>(null);
   const [isGeneratingQR, setIsGeneratingQR] = useState(false);
+  const [isGeneratingPairCode, setIsGeneratingPairCode] = useState(false);
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
+  const [connectionMethod, setConnectionMethod] = useState<'qr' | 'pair'>('qr');
+  const [phoneNumberForPairing, setPhoneNumberForPairing] = useState('');
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -132,6 +139,7 @@ export function InstanceManagementPage() {
   const generateQRMutation = useMutation({
     mutationFn: async (instanceId: string) => {
       setIsGeneratingQR(true);
+      setPairCode(null); // Clear any existing pair code
       try {
         // Generate real QR code from Baileys via API
         const response = await apiRequest('POST', '/api/whatsapp/generate-qr');
@@ -151,6 +159,7 @@ export function InstanceManagementPage() {
       setQrCode(data.qrCode);
       setSelectedInstanceId(instanceId);
       setIsGeneratingQR(false);
+      setConnectionMethod('qr');
       toast({
         title: "QR Code Generated",
         description: "Scan the QR code with your WhatsApp to connect.",
@@ -163,6 +172,53 @@ export function InstanceManagementPage() {
       toast({
         title: "Error",
         description: error.message || "Failed to generate QR code. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const generatePairCodeMutation = useMutation({
+    mutationFn: async (instanceId: string) => {
+      setIsGeneratingPairCode(true);
+      setQrCode(null); // Clear any existing QR code
+      try {
+        if (!phoneNumberForPairing) {
+          throw new Error('Please enter your phone number');
+        }
+        
+        // Generate pair code from Baileys via API
+        const response = await apiRequest('POST', '/api/whatsapp/generate-pair-code', {
+          phoneNumber: phoneNumberForPairing
+        });
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          return await response.json();
+        } else {
+          const text = await response.text();
+          throw new Error(`Server error: ${text}`);
+        }
+      } catch (error) {
+        setIsGeneratingPairCode(false);
+        throw error;
+      }
+    },
+    onSuccess: (data, instanceId) => {
+      setPairCode(data.pairCode);
+      setSelectedInstanceId(instanceId);
+      setIsGeneratingPairCode(false);
+      setConnectionMethod('pair');
+      toast({
+        title: "Pair Code Generated",
+        description: "Enter this code in your WhatsApp app to connect.",
+      });
+      // Refresh instances after generating pair code
+      queryClient.invalidateQueries({ queryKey: ['/api/whatsapp/instances'] });
+    },
+    onError: (error: any) => {
+      setIsGeneratingPairCode(false);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate pair code. Please try again.",
         variant: "destructive",
       });
     },
@@ -292,45 +348,219 @@ export function InstanceManagementPage() {
         />
       )}
 
-      {/* QR Code Section */}
-      {(qrCode && selectedInstanceId) && (
+      {/* WhatsApp Connection Section */}
+      {(qrCode || pairCode) && selectedInstanceId && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center space-x-2">
-              <QrCode className="w-5 h-5" />
-              <span>QR Code - Scan with WhatsApp</span>
+              {connectionMethod === 'qr' ? (
+                <>
+                  <QrCode className="w-5 h-5" />
+                  <span>QR Code Connection</span>
+                </>
+              ) : (
+                <>
+                  <Key className="w-5 h-5" />
+                  <span>Pair Code Connection</span>
+                </>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center space-y-4">
-              <div className="bg-white p-4 rounded-lg border border-slate-200">
-                <img src={qrCode} alt="WhatsApp QR Code" className="w-64 h-64" />
+            <div className="space-y-6">
+              {/* Connection Method Tabs */}
+              <div className="flex rounded-lg bg-muted p-1">
+                <button
+                  onClick={() => setConnectionMethod('qr')}
+                  className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+                    connectionMethod === 'qr' 
+                      ? 'bg-background text-foreground shadow-sm' 
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <QrCode className="w-4 h-4" />
+                  <span>QR Code</span>
+                </button>
+                <button
+                  onClick={() => setConnectionMethod('pair')}
+                  className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md text-sm font-medium transition-colors ${
+                    connectionMethod === 'pair' 
+                      ? 'bg-background text-foreground shadow-sm' 
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Key className="w-4 h-4" />
+                  <span>Pair Code</span>
+                </button>
               </div>
-              <div className="text-center">
-                <p className="text-sm text-slate-600 mb-2">
-                  Instance: <span className="font-mono bg-slate-100 px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.displayName || '1'}</span>
-                </p>
-                <p className="text-xs text-slate-500">
-                  Open WhatsApp on your phone, go to Settings → Linked Devices → Link a Device, and scan this QR code
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => generateQRMutation.mutate(selectedInstanceId)}
-                disabled={isGeneratingQR}
-              >
-                {isGeneratingQR ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="w-4 h-4 mr-2" />
-                    Refresh QR Code
-                  </>
-                )}
-              </Button>
+
+              {/* QR Code Method */}
+              {connectionMethod === 'qr' && qrCode && (
+                <div className="flex flex-col items-center space-y-4">
+                  <div className="bg-white p-4 rounded-lg border border-slate-200">
+                    <img src={qrCode} alt="WhatsApp QR Code" className="w-64 h-64" />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm text-slate-600 mb-2">
+                      Instance: <span className="font-mono bg-slate-100 px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.displayName || '1'}</span>
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Open WhatsApp → Settings → Linked Devices → Link a Device, then scan this QR code
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => generateQRMutation.mutate(selectedInstanceId)}
+                    disabled={isGeneratingQR}
+                  >
+                    {isGeneratingQR ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        Refresh QR Code
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {/* Pair Code Method */}
+              {connectionMethod === 'pair' && (
+                <div className="space-y-4">
+                  {!pairCode ? (
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-foreground mb-2">
+                          Your WhatsApp Phone Number
+                        </label>
+                        <div className="flex space-x-2">
+                          <input
+                            type="tel"
+                            value={phoneNumberForPairing}
+                            onChange={(e) => setPhoneNumberForPairing(e.target.value)}
+                            placeholder="254712345678"
+                            className="flex-1 px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                          />
+                          <Button
+                            onClick={() => generatePairCodeMutation.mutate(selectedInstanceId)}
+                            disabled={isGeneratingPairCode || !phoneNumberForPairing}
+                          >
+                            {isGeneratingPairCode ? (
+                              <>
+                                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                                Generating...
+                              </>
+                            ) : (
+                              <>
+                                <Key className="w-4 h-4 mr-2" />
+                                Generate Code
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          Enter your phone number with country code (e.g., 254712345678 for Kenya)
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center space-y-4">
+                      <div className="bg-muted p-6 rounded-lg">
+                        <div className="text-4xl font-mono font-bold text-primary mb-2">
+                          {pairCode}
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Instance: <span className="font-mono bg-background px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.displayName || '1'}</span>
+                        </p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-foreground mb-2 font-medium">
+                          Enter this code in WhatsApp
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Open WhatsApp → Settings → Linked Devices → Link a Device → Link with phone number instead → Enter the code above
+                        </p>
+                      </div>
+                      <div className="flex space-x-2 justify-center">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            navigator.clipboard.writeText(pairCode);
+                            toast({ title: "Copied!", description: "Pair code copied to clipboard" });
+                          }}
+                        >
+                          Copy Code
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => generatePairCodeMutation.mutate(selectedInstanceId)}
+                          disabled={isGeneratingPairCode}
+                        >
+                          {isGeneratingPairCode ? (
+                            <>
+                              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                              Generating...
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCw className="w-4 h-4 mr-2" />
+                              Refresh Code
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Generate buttons when no code is active */}
+              {!qrCode && !pairCode && (
+                <div className="flex space-x-2 justify-center">
+                  <Button
+                    onClick={() => generateQRMutation.mutate(selectedInstanceId)}
+                    disabled={isGeneratingQR}
+                  >
+                    {isGeneratingQR ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <QrCode className="w-4 h-4 mr-2" />
+                        Generate QR Code
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setConnectionMethod('pair');
+                      if (phoneNumberForPairing) {
+                        generatePairCodeMutation.mutate(selectedInstanceId);
+                      }
+                    }}
+                    disabled={isGeneratingPairCode}
+                  >
+                    {isGeneratingPairCode ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Key className="w-4 h-4 mr-2" />
+                        Generate Pair Code
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -409,15 +639,32 @@ export function InstanceManagementPage() {
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end space-x-2">
                             {instance.status !== 'connected' && instance.canReconnect && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => generateQRMutation.mutate(instance.instanceId)}
-                                disabled={isGeneratingQR}
-                              >
-                                <QrCode className="w-4 h-4 mr-2" />
-                                Generate QR
-                              </Button>
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setSelectedInstanceId(instance.instanceId);
+                                    generateQRMutation.mutate(instance.instanceId);
+                                  }}
+                                  disabled={isGeneratingQR}
+                                >
+                                  <QrCode className="w-4 h-4 mr-2" />
+                                  QR Code
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setSelectedInstanceId(instance.instanceId);
+                                    setConnectionMethod('pair');
+                                  }}
+                                  disabled={isGeneratingPairCode}
+                                >
+                                  <Key className="w-4 h-4 mr-2" />
+                                  Pair Code
+                                </Button>
+                              </>
                             )}
                             
                             {instance.status === 'connected' && (
@@ -469,16 +716,34 @@ export function InstanceManagementPage() {
                       {/* Actions Row */}
                       <div className="flex flex-wrap gap-2">
                         {instance.status !== 'connected' && instance.canReconnect && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => generateQRMutation.mutate(instance.instanceId)}
-                            disabled={isGeneratingQR}
-                            className="flex-1 min-w-[120px]"
-                          >
-                            <QrCode className="w-4 h-4 mr-2" />
-                            Generate QR
-                          </Button>
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedInstanceId(instance.instanceId);
+                                generateQRMutation.mutate(instance.instanceId);
+                              }}
+                              disabled={isGeneratingQR}
+                              className="flex-1 min-w-[100px]"
+                            >
+                              <QrCode className="w-4 h-4 mr-2" />
+                              QR Code
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedInstanceId(instance.instanceId);
+                                setConnectionMethod('pair');
+                              }}
+                              disabled={isGeneratingPairCode}
+                              className="flex-1 min-w-[100px]"
+                            >
+                              <Key className="w-4 h-4 mr-2" />
+                              Pair Code
+                            </Button>
+                          </>
                         )}
                         
                         {instance.status === 'connected' && (
@@ -511,11 +776,55 @@ export function InstanceManagementPage() {
         <CardContent>
           <div className="grid md:grid-cols-2 gap-6">
             <div>
-              <h3 className="font-semibold text-slate-900 mb-3">For New Connections</h3>
+              <h3 className="font-semibold text-slate-900 mb-3 flex items-center">
+                <QrCode className="w-4 h-4 mr-2" />
+                QR Code Method
+              </h3>
               <ol className="space-y-2 text-sm text-slate-600">
                 <li className="flex items-start">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">1</span>
-                  Click "Generate QR" on a disconnected instance
+                  Click "QR Code" on a disconnected instance
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">2</span>
+                  Open WhatsApp on your phone
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">3</span>
+                  Go to Settings → Linked Devices → Link a Device
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">4</span>
+                  Scan the QR code displayed on this page
+                </li>
+              </ol>
+            </div>
+            
+            <div>
+              <h3 className="font-semibold text-slate-900 mb-3 flex items-center">
+                <Key className="w-4 h-4 mr-2" />
+                Pair Code Method
+              </h3>
+              <ol className="space-y-2 text-sm text-slate-600">
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">1</span>
+                  Click "Pair Code" on a disconnected instance
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">2</span>
+                  Enter your WhatsApp phone number with country code
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">3</span>
+                  Open WhatsApp → Settings → Linked Devices → Link a Device
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">4</span>
+                  Tap "Link with phone number instead"
+                </li>
+                <li className="flex items-start">
+                  <span className="flex-shrink-0 w-6 h-6 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">5</span>
+                  Enter the 8-digit pair code displayed here
                 </li>
                 <li className="flex items-start">
                   <span className="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-medium mr-3 mt-0.5">2</span>
@@ -531,27 +840,32 @@ export function InstanceManagementPage() {
                 </li>
               </ol>
             </div>
-            <div>
-              <h3 className="font-semibold text-slate-900 mb-3">Important Notes</h3>
-              <ul className="space-y-2 text-sm text-slate-600">
-                <li className="flex items-start">
-                  <AlertTriangle className="w-4 h-4 text-yellow-500 mr-2 mt-0.5 flex-shrink-0" />
-                  QR codes expire after 20 seconds for security
-                </li>
-                <li className="flex items-start">
-                  <Info className="w-4 h-4 text-blue-500 mr-2 mt-0.5 flex-shrink-0" />
-                  Free trial users can reconnect within 3 days
-                </li>
-                <li className="flex items-start">
-                  <CheckCircle className="w-4 h-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                  Multiple instances allow managing different numbers
-                </li>
-                <li className="flex items-start">
-                  <Activity className="w-4 h-4 text-purple-500 mr-2 mt-0.5 flex-shrink-0" />
-                  Connected instances can send messages via API
-                </li>
-              </ul>
-            </div>
+          </div>
+          
+          <div className="mt-6 pt-6 border-t border-border">
+            <h3 className="font-semibold text-slate-900 mb-3">Important Notes</h3>
+            <ul className="space-y-2 text-sm text-slate-600">
+              <li className="flex items-start">
+                <AlertTriangle className="w-4 h-4 text-yellow-500 mr-2 mt-0.5 flex-shrink-0" />
+                Both QR codes and pair codes expire after 5 minutes for security
+              </li>
+              <li className="flex items-start">
+                <Key className="w-4 h-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
+                Pair codes provide an alternative when QR scanning isn't available
+              </li>
+              <li className="flex items-start">
+                <Info className="w-4 h-4 text-blue-500 mr-2 mt-0.5 flex-shrink-0" />
+                Free trial users can reconnect within 3 days
+              </li>
+              <li className="flex items-start">
+                <CheckCircle className="w-4 h-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
+                Multiple instances allow managing different numbers
+              </li>
+              <li className="flex items-start">
+                <Activity className="w-4 h-4 text-purple-500 mr-2 mt-0.5 flex-shrink-0" />
+                Connected instances can send messages via API
+              </li>
+            </ul>
           </div>
         </CardContent>
       </Card>
