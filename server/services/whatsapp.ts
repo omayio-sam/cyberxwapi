@@ -415,6 +415,8 @@ class WhatsAppService {
 
       // Return a promise that resolves when QR code/pair code is generated or connection established
       return new Promise((resolve, reject) => {
+        let codeGenerated = false; // Prevent multiple code generation
+        
         // Set a timeout to return existing codes if available
         const timeout = setTimeout(() => {
           const session = this.sessions.get(userId);
@@ -423,12 +425,13 @@ class WhatsAppService {
           } else {
             resolve(null);
           }
-        }, 5000); // Wait 5 seconds for code generation
+        }, 8000); // Wait 8 seconds for code generation
 
         socket.ev.on('connection.update', async (update) => {
           const { connection, lastDisconnect, qr } = update;
 
-          if (qr) {
+          if (qr && !codeGenerated) {
+            codeGenerated = true; // Prevent duplicate requests
             try {
               if (usePairCode && phoneNumber) {
                 // Format phone number properly for WhatsApp pairing code request
@@ -450,11 +453,11 @@ class WhatsAppService {
                 }
                 
                 console.log('📞 Original phone:', phoneNumber, '→ Formatted for pairing:', formattedPhoneNumber);
-                console.log('🔄 Requesting pairing code from Baileys for formatted phone:', formattedPhoneNumber);
+                console.log('🔄 Requesting SINGLE pairing code from Baileys for:', formattedPhoneNumber);
                 console.log('⚠️  IMPORTANT: WhatsApp will send notification to this number for device linking');
                 
                 // CRITICAL: Wait for socket to be fully ready before requesting pair code
-                await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second
+                await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds for stability
                 
                 // Generate pair code from Baileys directly with properly formatted number
                 try {
