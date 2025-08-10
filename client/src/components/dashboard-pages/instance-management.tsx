@@ -39,71 +39,42 @@ interface WhatsAppInstance {
   canReconnect?: boolean;
 }
 
-// Subscription countdown component
-function SubscriptionCountdown({ endDate, status }: { endDate: string, status: string }) {
-  const [timeLeft, setTimeLeft] = useState<{
-    days: number;
-    hours: number;
-    minutes: number;
-    seconds: number;
-  }>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+// Subscription display component
+function SubscriptionDisplay({ endDate, status, userEmail }: { endDate: string, status: string, userEmail?: string }) {
+  const [daysRemaining, setDaysRemaining] = useState<number>(0);
 
   useEffect(() => {
-    const calculateTimeLeft = () => {
+    const calculateDaysRemaining = () => {
       const difference = +new Date(endDate) - +new Date();
-      
-      if (difference > 0) {
-        setTimeLeft({
-          days: Math.floor(difference / (1000 * 60 * 60 * 24)),
-          hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
-          minutes: Math.floor((difference / 1000 / 60) % 60),
-          seconds: Math.floor((difference / 1000) % 60)
-        });
-      } else {
-        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-      }
+      const days = Math.ceil(difference / (1000 * 60 * 60 * 24));
+      setDaysRemaining(Math.max(0, days));
     };
 
-    calculateTimeLeft();
-    const timer = setInterval(calculateTimeLeft, 1000);
+    calculateDaysRemaining();
+    const timer = setInterval(calculateDaysRemaining, 60000); // Update every minute
 
     return () => clearInterval(timer);
   }, [endDate]);
 
-  const isExpired = timeLeft.days === 0 && timeLeft.hours === 0 && timeLeft.minutes === 0 && timeLeft.seconds === 0;
+  const isExpired = daysRemaining <= 0;
 
   return (
     <Card className="border-l-4 border-l-blue-500">
       <CardContent className="p-4">
         <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-600 mb-1">
-              {status === 'trial' ? 'Free Trial Expires' : 'Subscription Expires'}
+          <div className="flex-1">
+            <p className="text-sm font-medium text-primary mb-2">
+              upgrade plan :{userEmail || 'user@example.com'}
             </p>
             {isExpired ? (
-              <p className="text-lg font-bold text-red-600">Expired</p>
+              <p className="text-lg font-bold text-red-600">Trial Expired</p>
             ) : (
-              <div className="flex items-center space-x-4">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-slate-900">{timeLeft.days}</p>
-                  <p className="text-xs text-slate-500">Days</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-slate-900">{timeLeft.hours}</p>
-                  <p className="text-xs text-slate-500">Hours</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-slate-900">{timeLeft.minutes}</p>
-                  <p className="text-xs text-slate-500">Min</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-slate-900">{timeLeft.seconds}</p>
-                  <p className="text-xs text-slate-500">Sec</p>
-                </div>
-              </div>
+              <p className="text-lg font-bold text-slate-900">
+                {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} trial remaining
+              </p>
             )}
           </div>
-          <Timer className="w-8 h-8 text-blue-500" />
+          <Timer className="w-8 h-8 text-blue-500 flex-shrink-0" />
         </div>
       </CardContent>
     </Card>
@@ -129,10 +100,16 @@ export function InstanceManagementPage() {
     refetchInterval: 500, // Poll every 500ms for faster connection detection
   });
 
-  // Fetch subscription data for countdown timer
+  // Fetch subscription data for display
   const { data: subscriptionData } = useQuery<{ subscription: { endDate: string; status: string } }>({
     queryKey: ['/api/subscription/current'],
     refetchInterval: 30000, // Refresh every 30 seconds
+  });
+
+  // Fetch user data for email
+  const { data: userData } = useQuery<{ email: string }>({
+    queryKey: ['/api/user/profile'],
+    refetchInterval: 60000, // Refresh every minute
   });
 
   const instances = instanceData?.instances || [];
@@ -370,11 +347,12 @@ export function InstanceManagementPage() {
         <p className="text-slate-600 mt-2">Manage your WhatsApp instances and connections</p>
       </div>
 
-      {/* Subscription Countdown */}
+      {/* Subscription Display */}
       {subscriptionData?.subscription && (
-        <SubscriptionCountdown 
+        <SubscriptionDisplay 
           endDate={subscriptionData.subscription.endDate}
           status={subscriptionData.subscription.status}
+          userEmail={userData?.email}
         />
       )}
 
