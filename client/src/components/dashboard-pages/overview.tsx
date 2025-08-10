@@ -52,13 +52,13 @@ export function OverviewPage() {
     switch (status) {
       case 'sent':
       case 'delivered':
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
+        return <CheckCircle className="w-responsive-icon-sm text-green-500" />;
       case 'failed':
-        return <XCircle className="w-4 h-4 text-red-500" />;
+        return <XCircle className="w-responsive-icon-sm text-red-500" />;
       case 'pending':
-        return <Clock className="w-4 h-4 text-yellow-500" />;
+        return <Clock className="w-responsive-icon-sm text-yellow-500" />;
       default:
-        return <Clock className="w-4 h-4 text-gray-500" />;
+        return <Clock className="w-responsive-icon-sm text-gray-500" />;
     }
   };
 
@@ -67,29 +67,29 @@ export function OverviewPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-responsive-md">
       {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900">Dashboard Overview</h1>
-        <p className="text-slate-600 mt-2">Monitor your WhatsApp API usage and activity</p>
+      <div className="space-responsive-xs">
+        <h1 className="text-responsive-3xl font-bold text-foreground">Dashboard Overview</h1>
+        <p className="text-responsive-base text-muted-foreground">Monitor your WhatsApp API usage and activity</p>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid-responsive-auto gap-responsive-md">
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-responsive-md">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-600">Connection Status</p>
-                <p className="text-2xl font-bold text-slate-900">
+              <div className="min-w-0 flex-1">
+                <p className="text-responsive-sm font-medium text-muted-foreground">Connection Status</p>
+                <p className="text-responsive-xl font-bold text-foreground truncate">
                   {whatsappStatus?.isConnected ? 'Connected' : 'Disconnected'}
                 </p>
               </div>
-              <div className={`p-3 rounded-full ${
-                whatsappStatus?.isConnected ? 'bg-green-100' : 'bg-red-100'
+              <div className={`p-3 rounded-full flex-shrink-0 ${
+                whatsappStatus?.isConnected ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20'
               }`}>
-                <Phone className={`w-6 h-6 ${
-                  whatsappStatus?.isConnected ? 'text-green-600' : 'text-red-600'
+                <Phone className={`w-responsive-icon ${
+                  whatsappStatus?.isConnected ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
                 }`} />
               </div>
             </div>
@@ -97,48 +97,48 @@ export function OverviewPage() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-responsive-md">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-600">Messages Sent</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {activeApiKey ? activeApiKey.creditsUsed : 0}
+              <div className="min-w-0 flex-1">
+                <p className="text-responsive-sm font-medium text-muted-foreground">Messages Sent</p>
+                <p className="text-responsive-xl font-bold text-foreground">
+                  {activeApiKey ? activeApiKey.creditsUsed.toLocaleString() : 0}
                 </p>
               </div>
-              <div className="p-3 rounded-full bg-blue-100">
-                <MessageCircle className="w-6 h-6 text-blue-600" />
+              <div className="p-3 rounded-full bg-blue-100 dark:bg-blue-900/20 flex-shrink-0">
+                <MessageCircle className="w-responsive-icon text-blue-600 dark:text-blue-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-responsive-md">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-600">API Usage</p>
-                <p className="text-2xl font-bold text-slate-900">
+              <div className="min-w-0 flex-1">
+                <p className="text-responsive-sm font-medium text-muted-foreground">API Usage</p>
+                <p className="text-responsive-xl font-bold text-foreground">
                   {usagePercentage.toFixed(1)}%
                 </p>
               </div>
-              <div className="p-3 rounded-full bg-purple-100">
-                <TrendingUp className="w-6 h-6 text-purple-600" />
+              <div className="p-3 rounded-full bg-purple-100 dark:bg-purple-900/20 flex-shrink-0">
+                <TrendingUp className="w-responsive-icon text-purple-600 dark:text-purple-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-responsive-md">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-600">Credits Remaining</p>
-                <p className="text-2xl font-bold text-slate-900">
-                  {activeApiKey ? activeApiKey.creditsLimit - activeApiKey.creditsUsed : 0}
+              <div className="min-w-0 flex-1">
+                <p className="text-responsive-sm font-medium text-muted-foreground">Credits Remaining</p>
+                <p className="text-responsive-xl font-bold text-foreground">
+                  {activeApiKey ? (activeApiKey.creditsLimit - activeApiKey.creditsUsed).toLocaleString() : 0}
                 </p>
               </div>
-              <div className="p-3 rounded-full bg-emerald-100">
-                <Key className="w-6 h-6 text-emerald-600" />
+              <div className="p-3 rounded-full bg-emerald-100 dark:bg-emerald-900/20 flex-shrink-0">
+                <Key className="w-responsive-icon text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
           </CardContent>
@@ -146,17 +146,17 @@ export function OverviewPage() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid-responsive gap-responsive-md">
         {/* WhatsApp Connection */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              WhatsApp Connection
+              <span className="text-responsive-lg">WhatsApp Connection</span>
               <div className="flex items-center space-x-2">
                 <div className={`w-3 h-3 rounded-full ${
                   whatsappStatus?.isConnected ? 'bg-emerald-400' : 'bg-red-400'
                 }`} />
-                <span className={`text-sm font-medium ${
+                <span className={`text-responsive-sm font-medium ${
                   whatsappStatus?.isConnected ? 'text-emerald-600' : 'text-red-600'
                 }`}>
                   {whatsappStatus?.isConnected ? 'Connected' : 'Not Connected'}
@@ -164,7 +164,7 @@ export function OverviewPage() {
               </div>
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-responsive-xs">
             <QRCodeDisplay
               qrCode={whatsappStatus?.qrCode || null}
               isConnected={whatsappStatus?.isConnected || false}
@@ -172,14 +172,14 @@ export function OverviewPage() {
               isGenerating={isGenerating}
             />
             {whatsappStatus?.isConnected && whatsappStatus?.phoneNumber && (
-              <div className="bg-slate-50 rounded-lg p-4 mt-4">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-600">Connected Account:</span>
-                  <span className="font-medium text-slate-900">{whatsappStatus.phoneNumber}</span>
+              <div className="bg-muted rounded-lg p-responsive-sm mt-4">
+                <div className="flex items-center justify-between text-responsive-sm">
+                  <span className="text-muted-foreground">Connected Account:</span>
+                  <span className="font-medium text-foreground truncate ml-2">{whatsappStatus.phoneNumber}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm mt-2">
-                  <span className="text-slate-600">Instance:</span>
-                  <span className="font-medium text-slate-900">Instance 1</span>
+                <div className="flex items-center justify-between text-responsive-sm mt-2">
+                  <span className="text-muted-foreground">Instance:</span>
+                  <span className="font-medium text-foreground">Instance 1</span>
                 </div>
               </div>
             )}
@@ -189,9 +189,9 @@ export function OverviewPage() {
         {/* Recent Messages */}
         <Card>
           <CardHeader>
-            <CardTitle>Recent Messages</CardTitle>
+            <CardTitle className="text-responsive-lg">Recent Messages</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-responsive-xs">
             {historyLoading ? (
               <div className="space-y-3">
                 {[...Array(3)].map((_, i) => (
@@ -199,23 +199,23 @@ export function OverviewPage() {
                 ))}
               </div>
             ) : recentMessages.length === 0 ? (
-              <div className="text-center py-6 text-slate-500">
-                <MessageCircle className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                <p>No messages sent yet</p>
-                <p className="text-sm">Your API calls will appear here</p>
+              <div className="text-center py-responsive-lg text-muted-foreground">
+                <MessageCircle className="w-responsive-icon mx-auto mb-4" />
+                <p className="text-responsive-base">No messages sent yet</p>
+                <p className="text-responsive-sm">Your API calls will appear here</p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-responsive-xs">
                 {recentMessages.map((message, index) => (
-                  <div key={message.id || index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
-                    <div className="flex-1">
+                  <div key={message.id || index} className="flex items-center justify-between p-responsive-sm bg-muted rounded-lg">
+                    <div className="flex-1 min-w-0">
                       <div className="flex items-center space-x-2">
-                        <span className="text-sm font-medium text-slate-900">{message.recipient}</span>
+                        <span className="text-responsive-sm font-medium text-foreground truncate">{message.recipient}</span>
                         {getStatusIcon(message.status)}
                       </div>
-                      <p className="text-sm text-slate-600 truncate mt-1">{message.message}</p>
+                      <p className="text-responsive-sm text-muted-foreground truncate mt-1">{message.message}</p>
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-responsive-xs text-muted-foreground flex-shrink-0 ml-2">
                       {formatDate(message.createdAt)}
                     </div>
                   </div>
