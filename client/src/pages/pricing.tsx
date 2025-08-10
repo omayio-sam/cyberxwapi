@@ -134,7 +134,7 @@ export default function Pricing() {
                 <CardTitle className="text-2xl font-bold text-slate-900">Standard</CardTitle>
                 <CardDescription className="text-slate-600">Best for growing businesses</CardDescription>
                 <div className="mt-4">
-                  <span className="text-4xl font-bold text-slate-900">KSh 800</span>
+                  <span className="text-4xl font-bold text-slate-900">KSh 1,000</span>
                   <span className="text-slate-600">/month</span>
                 </div>
                 <div className="mt-2">
@@ -177,28 +177,36 @@ export default function Pricing() {
               </CardContent>
             </Card>
 
-            {/* Enterprise Plan */}
+            {/* Quarterly Plan */}
             <Card className="relative border-2 hover:border-blue-300 transition-colors">
               <CardHeader className="text-center pb-8">
-                <CardTitle className="text-2xl font-bold text-slate-900">Enterprise</CardTitle>
-                <CardDescription className="text-slate-600">For large scale operations</CardDescription>
+                <CardTitle className="text-2xl font-bold text-slate-900">Quarterly</CardTitle>
+                <CardDescription className="text-slate-600">3 months coverage</CardDescription>
                 <div className="mt-4">
                   <span className="text-4xl font-bold text-slate-900">KSh 1,500</span>
-                  <span className="text-slate-600">/month</span>
+                  <span className="text-slate-600">/3 months</span>
                 </div>
                 <div className="mt-2">
-                  <Badge variant="secondary">5 Instances • 30 Days</Badge>
+                  <Badge variant="secondary">2 Instances • 90 Days</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <ul className="space-y-3">
                   <li className="flex items-start">
                     <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
-                    5 WhatsApp Instances
+                    2 WhatsApp Instances
                   </li>
                   <li className="flex items-start">
                     <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
-                    Unlimited Messages
+                    3 Months Coverage
+                  </li>
+                  <li className="flex items-start">
+                    <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
+                    Priority Support
+                  </li>
+                  <li className="flex items-start">
+                    <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
+                    Cost Savings
                   </li>
                   <li className="flex items-start">
                     <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
@@ -210,15 +218,7 @@ export default function Pricing() {
                   </li>
                   <li className="flex items-start">
                     <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
-                    24/7 Priority Support
-                  </li>
-                  <li className="flex items-start">
-                    <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
                     Advanced Analytics
-                  </li>
-                  <li className="flex items-start">
-                    <Check className="w-5 h-5 text-emerald-500 mr-3 flex-shrink-0 mt-0.5" />
-                    Custom Integrations
                   </li>
                 </ul>
                 <Button 
@@ -237,16 +237,16 @@ export default function Pricing() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* 6-Month Plan */}
+            {/* Semi-Annual Plan */}
             <Card className="relative border-2 border-blue-400 hover:border-blue-500 transition-colors">
               <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
                 <Badge className="bg-blue-500 hover:bg-blue-600">6 Months</Badge>
               </div>
               <CardHeader className="text-center pb-6 pt-8">
-                <CardTitle className="text-xl font-bold text-slate-900">Standard - 6 Months</CardTitle>
+                <CardTitle className="text-xl font-bold text-slate-900">Semi-Annual</CardTitle>
                 <div className="mt-4">
-                  <span className="text-3xl font-bold text-slate-900">KSh 4,000</span>
-                  <span className="text-slate-600"> (Save KSh 800)</span>
+                  <span className="text-3xl font-bold text-slate-900">KSh 3,000</span>
+                  <span className="text-emerald-600 text-sm"> (Save KSh 3,000)</span>
                 </div>
                 <div className="mt-2">
                   <Badge variant="outline" className="bg-blue-100 text-blue-800">
@@ -265,20 +265,20 @@ export default function Pricing() {
               </CardContent>
             </Card>
 
-            {/* 12-Month Plan */}
+            {/* Annual Plan */}
             <Card className="relative border-2 border-emerald-400 hover:border-emerald-500 transition-colors">
               <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                <Badge className="bg-emerald-500 hover:bg-emerald-600">12 Months • Best Deal</Badge>
+                <Badge className="bg-emerald-500 hover:bg-emerald-600">Best Deal</Badge>
               </div>
               <CardHeader className="text-center pb-6 pt-8">
-                <CardTitle className="text-xl font-bold text-slate-900">Standard - 12 Months</CardTitle>
+                <CardTitle className="text-xl font-bold text-slate-900">Annual</CardTitle>
                 <div className="mt-4">
-                  <span className="text-3xl font-bold text-slate-900">KSh 7,000</span>
-                  <span className="text-slate-600"> (Save KSh 2,600)</span>
+                  <span className="text-3xl font-bold text-slate-900">KSh 6,000</span>
+                  <span className="text-emerald-600 text-sm"> (Save KSh 6,000)</span>
                 </div>
                 <div className="mt-2">
                   <Badge variant="outline" className="bg-emerald-100 text-emerald-800">
-                    2 Instances • 1 Year • Best Deal
+                    2 Instances • 1 Year
                   </Badge>
                 </div>
               </CardHeader>
