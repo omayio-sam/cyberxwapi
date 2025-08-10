@@ -376,7 +376,7 @@ class WhatsAppService {
       const socket = makeWASocket({
         auth: state,
         printQRInTerminal: false,
-        browser: ['CYBER(API)', 'CYBER(API)', 'Windows'],
+        browser: ['CYBERX(API)', 'CYBERX(API)', 'Windows'],
         qrTimeout: 60000, // 60 seconds timeout for QR generation
         connectTimeoutMs: 60000,
         defaultQueryTimeoutMs: 60000,
