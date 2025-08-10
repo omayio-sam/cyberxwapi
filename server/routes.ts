@@ -1287,7 +1287,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Convert to trial
         const trialPlan = subscriptionService.getAvailablePlans().trial;
         const trialStartDate = new Date();
-        const trialEndDate = new Date(trialStartDate.getTime() + (trialPlan.duration * 24 * 60 * 60 * 1000));
+        const trialEndDate = new Date(trialStartDate.getTime() + (trialPlan?.duration || 3) * 24 * 60 * 60 * 1000);
 
         currentSub.plan = trialPlan;
         currentSub.status = 'trial';
@@ -1298,8 +1298,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log('✅ Successfully converted subscription to trial:');
         console.log('   User ID:', authReq.user.userId);
-        console.log('   Plan:', trialPlan.name);
-        console.log('   Duration:', trialPlan.duration, 'days');
+        console.log('   Plan:', trialPlan?.name);
+        console.log('   Duration:', trialPlan?.duration, 'days');
         console.log('   Start Date:', trialStartDate);
         console.log('   End Date:', trialEndDate);
 
@@ -1307,8 +1307,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: true, 
           message: 'Converted to trial subscription',
           trial: {
-            plan: trialPlan.name,
-            duration: trialPlan.duration,
+            plan: trialPlan?.name,
+            duration: trialPlan?.duration,
             startDate: trialStartDate,
             endDate: trialEndDate
           }

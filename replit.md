@@ -4,16 +4,24 @@
 
 Nutter API is a production-ready full-stack WhatsApp API service that allows users to programmatically send WhatsApp messages through a simple REST API. The application features a modern landing page, user authentication system, WhatsApp account linking via QR code scanning, and permanent API key management. Users can register, link their WhatsApp account by scanning a QR code, receive a permanent API key that never changes, and use that key to send WhatsApp messages via REST endpoints.
 
-## Recent Changes (August 9, 2025)
+## Recent Changes (August 10, 2025)
 
-### WhatsApp Session Persistence via MongoDB Storage
+### Authentic Pair Code Implementation via Baileys Middleman System
+- **Fixed critical pair code functionality**: Resolved backend endpoint issues returning HTML instead of JSON
+- **Authentic WhatsApp server integration**: System properly requests real pair codes via Baileys' requestPairingCode() method
+- **Middleman architecture**: Application serves as intermediary between WhatsApp servers and users
+- **Temporary code storage**: Pair codes stored with 5-minute expiry for user access only
+- **Session data persistence**: Auth session credentials saved permanently, not temporary pair codes
+- **Real-time code generation**: Users get authentic 8-digit codes from WhatsApp servers for device linking
+
+### WhatsApp Session Persistence via MongoDB Storage (August 9, 2025)
 - **Complete MongoDB integration**: All WhatsApp session credentials now stored in MongoDB instances collection
 - **Server restart resilience**: WhatsApp connections automatically restore without QR code scanning
 - **Dual storage system**: Baileys filesystem storage + MongoDB backup for maximum reliability  
 - **Auto-credential backup**: Session credentials saved to MongoDB on every update
 - **Session restoration priority**: MongoDB credentials checked first, filesystem as fallback
 
-### Authentication-Required Package Selection & Service Countdown System
+### Authentication-Required Package Selection & Service Countdown System (August 9, 2025)
 - **Account conversion successful**: Fixed user trial status from Basic to proper 3-day trial
 - **Database cleanup completed**: Removed 6 stuck subscriptions and 4 pending payments
 - **Ultra-strict payment flow**: Subscriptions activate only after confirmed payment completion
