@@ -228,7 +228,8 @@ class WhatsAppService {
         qrCode: undefined,
         qrExpiry: undefined,
         status: 'active',
-        sessionData: sessionData // Ensure session data is stored
+        sessionData: sessionData, // Ensure session data is stored
+        connectedAt: instance.connectedAt || new Date() // Keep existing timestamp or set new one
       });
       console.log(`Database status set to connected for user: ${userId}`);
     } else {
@@ -247,6 +248,7 @@ class WhatsAppService {
           qrCode: undefined,
           qrExpiry: undefined,
           status: 'active',
+          connectedAt: new Date() // Set connection timestamp for new instance
         });
       }
     }
@@ -457,6 +459,7 @@ class WhatsAppService {
             console.log('WhatsApp connection opened for user:', userId);
             
             const phoneNumber = socket.user?.id.split(':')[0] || null;
+            const connectedAt = new Date(); // Record exact connection time
             
             // Update in-memory session FIRST for immediate response
             const session = this.sessions.get(userId);
@@ -475,6 +478,7 @@ class WhatsAppService {
                 qrCode: undefined,
                 qrExpiry: undefined,
                 status: 'active',
+                connectedAt: connectedAt, // Store exact connection timestamp
               });
             }
             

@@ -417,7 +417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             displayName: userInstanceNumber.toString(), // Simple number display (1, 2, 3)
             phoneNumber: statusInfo.phoneNumber || 'Not connected',
             status: statusInfo.isConnected ? 'connected' : 'disconnected',
-            lastConnected: statusInfo.isConnected ? new Date().toISOString() : undefined,
+            lastConnected: instance.connectedAt ? instance.connectedAt.toISOString() : undefined, // Use actual connection timestamp
             canReconnect: !statusInfo.isConnected
           };
         })

@@ -120,7 +120,7 @@ export function InstanceManagementPage() {
   });
 
   // Fetch subscription data for countdown timer
-  const { data: subscriptionData } = useQuery({
+  const { data: subscriptionData } = useQuery<{ subscription: { endDate: string; status: string } }>({
     queryKey: ['/api/subscription/current'],
     refetchInterval: 30000, // Refresh every 30 seconds
   });

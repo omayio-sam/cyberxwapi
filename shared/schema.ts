@@ -40,6 +40,7 @@ const instanceSchema = new mongoose.Schema({
   subscriptionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Subscription' },
   webhookUrl: { type: String },
   webhookSecret: { type: String },
+  connectedAt: { type: Date }, // Exact timestamp when WhatsApp was first connected/linked
 }, {
   timestamps: true,
 });
@@ -192,6 +193,7 @@ export type InstanceType = {
   subscriptionId?: string;
   webhookUrl?: string;
   webhookSecret?: string;
+  connectedAt?: Date; // Exact timestamp when WhatsApp was first connected/linked
   createdAt: Date;
   updatedAt: Date;
 };
