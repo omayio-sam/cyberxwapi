@@ -118,13 +118,15 @@ export function InstanceManagementPage() {
   const [selectedInstanceId, setSelectedInstanceId] = useState<string | null>(null);
   const [connectionMethod, setConnectionMethod] = useState<'qr' | 'pair'>('qr');
   const [phoneNumberForPairing, setPhoneNumberForPairing] = useState('');
+  const [isWaitingConnection, setIsWaitingConnection] = useState(false);
+  const [qrScanned, setQrScanned] = useState(false);
   
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: instanceData, isLoading } = useQuery<{instances: WhatsAppInstance[], maxInstances: number, canAddMore: boolean}>({
     queryKey: ['/api/whatsapp/instances'],
-    refetchInterval: 1000, // Poll every 1 second for instant connection feedback
+    refetchInterval: 500, // Poll every 500ms for faster connection detection
   });
 
   // Fetch subscription data for countdown timer
@@ -136,6 +138,31 @@ export function InstanceManagementPage() {
   const instances = instanceData?.instances || [];
   const maxInstances = instanceData?.maxInstances || 1;
   const canAddMore = instanceData?.canAddMore || false;
+
+  // Monitor connection status and handle successful connections
+  useEffect(() => {
+    if (instances.length > 0) {
+      const connectedInstance = instances.find(instance => instance.status === 'connected');
+      
+      if (connectedInstance && (isWaitingConnection || qrScanned)) {
+        // Connection successful - show success and redirect
+        setIsWaitingConnection(false);
+        setQrScanned(false);
+        setQrCode(null);
+        setPairCode(null);
+        
+        toast({
+          title: "WhatsApp Connected!",
+          description: `Successfully connected ${connectedInstance.phoneNumber}. Redirecting to instances...`,
+        });
+        
+        // Clear QR/pair code states after successful connection
+        setTimeout(() => {
+          setSelectedInstanceId(null);
+        }, 1000);
+      }
+    }
+  }, [instances, isWaitingConnection, qrScanned, toast]);
 
   const generateQRMutation = useMutation({
     mutationFn: async (instanceId: string) => {
@@ -161,6 +188,8 @@ export function InstanceManagementPage() {
       setSelectedInstanceId(instanceId);
       setIsGeneratingQR(false);
       setConnectionMethod('qr');
+      setQrScanned(false);
+      setIsWaitingConnection(false);
       toast({
         title: "QR Code Generated",
         description: "Scan the QR code with your WhatsApp to connect.",
@@ -406,10 +435,39 @@ export function InstanceManagementPage() {
               {/* QR Code Method */}
               {connectionMethod === 'qr' && (
                 <div className="space-y-4">
-                  {qrCode ? (
+                  {isWaitingConnection ? (
+                    <div className="flex flex-col items-center space-y-6 py-8">
+                      <div className="flex flex-col items-center space-y-4">
+                        <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="text-center">
+                          <h3 className="text-lg font-semibold text-foreground mb-2">Connecting to WhatsApp...</h3>
+                          <p className="text-sm text-muted-foreground max-w-md">
+                            Please wait while we establish the connection. This may take a few moments.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex space-x-2">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                      </div>
+                    </div>
+                  ) : qrCode ? (
                     <div className="flex flex-col items-center space-y-4">
                       <div className="bg-white p-4 rounded-lg border border-slate-200 mx-auto">
-                        <img src={qrCode} alt="WhatsApp QR Code" className="w-48 h-48 sm:w-64 sm:h-64" />
+                        <img 
+                          src={qrCode} 
+                          alt="WhatsApp QR Code" 
+                          className="w-48 h-48 sm:w-64 sm:h-64"
+                          onClick={() => {
+                            setQrScanned(true);
+                            setIsWaitingConnection(true);
+                            toast({
+                              title: "QR Code Scanned",
+                              description: "Waiting for WhatsApp connection...",
+                            });
+                          }}
+                        />
                       </div>
                       <div className="text-center">
                         <p className="text-sm text-slate-600 mb-2">
@@ -418,24 +476,43 @@ export function InstanceManagementPage() {
                         <p className="text-xs text-slate-500 max-w-md mx-auto">
                           Open WhatsApp → Settings → Linked Devices → Link a Device, then scan this QR code
                         </p>
+                        <p className="text-xs text-blue-600 font-medium mt-2">
+                          Click the QR code after scanning to detect connection faster
+                        </p>
                       </div>
-                      <Button
-                        variant="outline"
-                        onClick={() => generateQRMutation.mutate(selectedInstanceId!)}
-                        disabled={isGeneratingQR}
-                      >
-                        {isGeneratingQR ? (
-                          <>
-                            <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                            Generating...
-                          </>
-                        ) : (
-                          <>
-                            <RefreshCw className="w-4 h-4 mr-2" />
-                            Refresh QR Code
-                          </>
-                        )}
-                      </Button>
+                      <div className="flex space-x-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => generateQRMutation.mutate(selectedInstanceId!)}
+                          disabled={isGeneratingQR}
+                        >
+                          {isGeneratingQR ? (
+                            <>
+                              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                              Generating...
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCw className="w-4 h-4 mr-2" />
+                              Refresh QR Code
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setQrScanned(true);
+                            setIsWaitingConnection(true);
+                            toast({
+                              title: "Checking Connection",
+                              description: "Verifying WhatsApp connection status...",
+                            });
+                          }}
+                          disabled={isWaitingConnection}
+                        >
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          I've Scanned It
+                        </Button>
+                      </div>
                     </div>
                   ) : (
                     <div className="text-center space-y-4">
@@ -500,6 +577,23 @@ export function InstanceManagementPage() {
                         <p className="text-xs text-muted-foreground mt-2">
                           Enter your phone number with country code (e.g., 254712345678 for Kenya)
                         </p>
+                      </div>
+                    </div>
+                  ) : isWaitingConnection ? (
+                    <div className="flex flex-col items-center space-y-6 py-8">
+                      <div className="flex flex-col items-center space-y-4">
+                        <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="text-center">
+                          <h3 className="text-lg font-semibold text-foreground mb-2">Connecting to WhatsApp...</h3>
+                          <p className="text-sm text-muted-foreground max-w-md">
+                            Please wait while we establish the connection. This may take a few moments.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex space-x-2">
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
                       </div>
                     </div>
                   ) : (
@@ -573,6 +667,20 @@ export function InstanceManagementPage() {
                               Refresh Code
                             </>
                           )}
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setIsWaitingConnection(true);
+                            toast({
+                              title: "Checking Connection",
+                              description: "Verifying WhatsApp connection status...",
+                            });
+                          }}
+                          disabled={isWaitingConnection}
+                          className="w-full sm:w-auto"
+                        >
+                          <CheckCircle className="w-4 h-4 mr-2" />
+                          I've Entered It
                         </Button>
                       </div>
                     </div>
