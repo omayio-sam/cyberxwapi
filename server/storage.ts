@@ -588,8 +588,31 @@ export class SaaSStorage implements IStorage {
 
   async getSystemRecipients(userId: string): Promise<Array<{ phoneNumber: string; messageCount: number; lastMessageDate: string }>> {
     try {
+      console.log('🔍 DEBUG: Fetching system recipients for userId:', userId);
+      
+      // Convert string userId to ObjectId for MongoDB query
+      const userObjectId = new mongoose.Types.ObjectId(userId);
+      console.log('🔍 DEBUG: Converted to ObjectId:', userObjectId);
+      
+      // First, check if we have any messages for this user
+      const totalMessages = await MessageHistory.countDocuments({ userId: userObjectId });
+      console.log('🔍 DEBUG: Total messages found for user:', totalMessages);
+      
+      if (totalMessages === 0) {
+        console.log('🔍 DEBUG: No messages found, returning empty array');
+        return [];
+      }
+      
+      // Get a sample of messages to debug
+      const sampleMessages = await MessageHistory.find({ userId: userObjectId }).limit(3);
+      console.log('🔍 DEBUG: Sample messages:', sampleMessages.map(m => ({ 
+        recipient: m.recipient, 
+        userId: m.userId, 
+        createdAt: m.createdAt 
+      })));
+      
       const systemRecipients = await MessageHistory.aggregate([
-        { $match: { userId: userId } },
+        { $match: { userId: userObjectId } },
         { 
           $group: {
             _id: '$recipient',
@@ -607,6 +630,8 @@ export class SaaSStorage implements IStorage {
           }
         }
       ]);
+      
+      console.log('🔍 DEBUG: Aggregation result:', systemRecipients);
       
       return systemRecipients.map(recipient => ({
         phoneNumber: recipient.phoneNumber,
