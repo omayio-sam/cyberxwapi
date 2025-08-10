@@ -15,9 +15,7 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  Trash2,
   Plus,
-  Settings,
   Activity,
   AlertTriangle,
   Info
@@ -332,15 +330,6 @@ export function InstanceManagementPage() {
                             </Button>
                           )}
                           
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => console.log('Manage instance settings:', instance.id)}
-                          >
-                            <Settings className="w-4 h-4 mr-2" />
-                            Settings
-                          </Button>
-
                           {instance.status === 'connected' && (
                             <Button
                               size="sm"
@@ -352,21 +341,6 @@ export function InstanceManagementPage() {
                               Disconnect
                             </Button>
                           )}
-
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="text-red-600 hover:text-red-700"
-                            onClick={() => {
-                              if (confirm('Are you sure you want to delete this instance?')) {
-                                deleteInstanceMutation.mutate(instance.instanceId);
-                              }
-                            }}
-                            disabled={deleteInstanceMutation.isPending}
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Delete
-                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
