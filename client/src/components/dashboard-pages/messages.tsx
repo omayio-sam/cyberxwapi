@@ -39,7 +39,9 @@ export function MessagesPage() {
 
   const { data: messageHistory, isLoading: historyLoading, refetch } = useQuery<MessageHistory[]>({
     queryKey: ['/api/user/messages'],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: 10000, // Refresh every 10 seconds for better responsiveness
+    retry: 3,
+    staleTime: 5000, // Consider data stale after 5 seconds
   });
 
   const filteredMessages = messageHistory?.filter(message => {
@@ -289,8 +291,8 @@ export function MessagesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginatedMessages.map((message) => (
-                      <tr key={message.id} className="border-b border-border hover:bg-muted/50 transition-colors">
+                    {paginatedMessages.map((message, index) => (
+                      <tr key={message.id || `message-${index}`} className="border-b border-border hover:bg-muted/50 transition-colors">
                         <td className="py-3 px-2 sm:px-4 text-responsive-sm text-muted-foreground">
                           {formatDate(message.createdAt)}
                         </td>
@@ -311,7 +313,9 @@ export function MessagesPage() {
                           )}
                         </td>
                         <td className="py-3 px-2 sm:px-4 text-responsive-sm font-mono text-muted-foreground hide-mobile">
-                          {message.messageId || 'N/A'}
+                          <span className="text-xs bg-muted px-2 py-1 rounded">
+                            {message.messageId || 'N/A'}
+                          </span>
                         </td>
                         <td className="py-3 px-2 sm:px-4">
                           <Button

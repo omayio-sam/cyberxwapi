@@ -547,6 +547,8 @@ export class SaaSStorage implements IStorage {
     message: string;
     status: string;
     messageType?: string;
+    messageId?: string;
+    errorMessage?: string;
     isBulk?: boolean;
   }): Promise<MessageHistoryType> {
     try {

@@ -748,7 +748,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Message history
   app.get('/api/user/messages', authenticateToken, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const limit = Math.min(parseInt(req.query.limit as string) || 10, 100);
+    const limit = Math.min(parseInt(req.query.limit as string) || 100, 500); // Increased default to 100, max to 500
     
     try {
       const messages = await storage.getMessageHistoryByUserId(authReq.user.userId, limit);
@@ -799,13 +799,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Create message history record
+      // Create message history record with messageId
       await storage.createMessageHistory({
         userId: authReq.user.userId,
         instanceId: instance._id,
         recipient: to,
         message: message,
-        status: 'sent'
+        status: 'sent',
+        messageId: messageId.messageId || null, // Extract the actual messageId string
+        errorMessage: null
       });
 
       // Update user's last activity
