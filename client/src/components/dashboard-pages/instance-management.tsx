@@ -44,6 +44,7 @@ export function InstanceManagementPage() {
 
   const { data: instanceData, isLoading } = useQuery<{instances: WhatsAppInstance[], maxInstances: number, canAddMore: boolean}>({
     queryKey: ['/api/whatsapp/instances'],
+    refetchInterval: 1000, // Poll every 1 second for instant connection feedback
   });
 
   const instances = instanceData?.instances || [];

@@ -14,7 +14,7 @@ export function useWhatsApp() {
 
   const { data: status, isLoading } = useQuery({
     queryKey: ['/api/whatsapp/status'],
-    refetchInterval: 3000, // Poll every 3 seconds for status updates
+    refetchInterval: 1000, // Poll every 1 second for instant connection feedback
     queryFn: async (): Promise<WhatsAppStatus> => {
       const response = await fetch('/api/whatsapp/status', {
         credentials: 'include',

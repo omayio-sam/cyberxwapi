@@ -292,6 +292,14 @@ class WhatsAppService {
         
         const phoneNumber = socket.user?.id.split(':')[0] || null;
         
+        // Update in-memory session FIRST for immediate response
+        const memorySession = this.sessions.get(userId);
+        if (memorySession) {
+          memorySession.isConnected = true;
+          memorySession.phoneNumber = phoneNumber || null;
+          memorySession.qr = null;
+        }
+        
         // Update database with latest connection info or create new instance
         let instance = await storage.getInstanceByUserId(userId);
         if (instance) {
@@ -320,14 +328,6 @@ class WhatsAppService {
               status: 'active',
             });
           }
-        }
-
-        // Update in-memory session with latest info
-        const session = this.sessions.get(userId);
-        if (session) {
-          session.phoneNumber = phoneNumber || null;
-          session.isConnected = true;
-          session.socket = socket;
         }
       }
     });
@@ -397,6 +397,13 @@ class WhatsAppService {
             try {
               qrCode = await QRCode.toDataURL(qr);
               
+              // Update in-memory session FIRST
+              const session = this.sessions.get(userId);
+              if (session) {
+                session.qr = qrCode;
+                session.isConnected = false; // Ensure we're marked as not connected while QR is active
+              }
+              
               // Store QR code in database with expiry
               const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
               const instance = await storage.getInstanceByUserId(userId);
@@ -406,12 +413,6 @@ class WhatsAppService {
                   qrExpiry: expiryTime,
                   isConnected: false,
                 });
-              }
-
-              // Update in-memory session
-              const session = this.sessions.get(userId);
-              if (session) {
-                session.qr = qrCode;
               }
               
               // Resolve the promise with the QR code
@@ -447,6 +448,15 @@ class WhatsAppService {
             
             const phoneNumber = socket.user?.id.split(':')[0] || null;
             
+            // Update in-memory session FIRST for immediate response
+            const session = this.sessions.get(userId);
+            if (session) {
+              session.isConnected = true;
+              session.phoneNumber = phoneNumber || null;
+              session.qr = null;
+            }
+            
+            // Then update database status
             const instance = await storage.getInstanceByUserId(userId);
             if (instance) {
               await storage.updateInstance(instance._id, {
@@ -456,14 +466,6 @@ class WhatsAppService {
                 qrExpiry: undefined,
                 status: 'active',
               });
-            }
-
-            // Update in-memory session
-            const session = this.sessions.get(userId);
-            if (session) {
-              session.isConnected = true;
-              session.phoneNumber = phoneNumber || null;
-              session.qr = null;
             }
             
             // Clear timeout and resolve (connection successful)
@@ -572,17 +574,27 @@ class WhatsAppService {
     const dbSession = await storage.getInstanceByUserId(userId);
     const memorySession = this.sessions.get(userId);
 
-    // Prioritize database status for immediate feedback, but validate with memory session
+    // Prioritize memory session for immediate connection status (fastest response)
     let isConnected = false;
     
-    if (dbSession?.isConnected) {
-      // If database says connected, check if we have a valid memory session
-      if (memorySession && memorySession.isConnected) {
+    if (memorySession && memorySession.isConnected) {
+      // Memory session is most up-to-date for connection status
+      isConnected = true;
+    } else if (dbSession?.isConnected) {
+      // If memory doesn't show connected but database does, check if socket is valid
+      if (memorySession?.socket) {
+        // We have a socket but it's not marked as connected yet - trust database
         isConnected = true;
       } else {
-        // Database says connected but no valid memory session - trust database for now
-        // This handles the case where auto-restoration sets DB status before socket fully connects
-        isConnected = true;
+        // Database says connected but no active socket - likely disconnected
+        isConnected = false;
+        
+        // Update database to reflect actual status
+        if (dbSession) {
+          await storage.updateInstance(dbSession._id, {
+            isConnected: false
+          });
+        }
       }
     }
 
@@ -603,7 +615,7 @@ class WhatsAppService {
 
     return {
       isConnected,
-      phoneNumber: dbSession?.phoneNumber || memorySession?.phoneNumber || null,
+      phoneNumber: memorySession?.phoneNumber || dbSession?.phoneNumber || null,
       qrCode,
     };
   }
