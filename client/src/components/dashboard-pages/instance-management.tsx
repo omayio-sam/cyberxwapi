@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,8 @@ import {
   Plus,
   Activity,
   AlertTriangle,
-  Info
+  Info,
+  Timer
 } from 'lucide-react';
 
 interface WhatsAppInstance {
@@ -34,6 +35,77 @@ interface WhatsAppInstance {
   canReconnect?: boolean;
 }
 
+// Subscription countdown component
+function SubscriptionCountdown({ endDate, status }: { endDate: string, status: string }) {
+  const [timeLeft, setTimeLeft] = useState<{
+    days: number;
+    hours: number;
+    minutes: number;
+    seconds: number;
+  }>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+
+  useEffect(() => {
+    const calculateTimeLeft = () => {
+      const difference = +new Date(endDate) - +new Date();
+      
+      if (difference > 0) {
+        setTimeLeft({
+          days: Math.floor(difference / (1000 * 60 * 60 * 24)),
+          hours: Math.floor((difference / (1000 * 60 * 60)) % 24),
+          minutes: Math.floor((difference / 1000 / 60) % 60),
+          seconds: Math.floor((difference / 1000) % 60)
+        });
+      } else {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+      }
+    };
+
+    calculateTimeLeft();
+    const timer = setInterval(calculateTimeLeft, 1000);
+
+    return () => clearInterval(timer);
+  }, [endDate]);
+
+  const isExpired = timeLeft.days === 0 && timeLeft.hours === 0 && timeLeft.minutes === 0 && timeLeft.seconds === 0;
+
+  return (
+    <Card className="border-l-4 border-l-blue-500">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-slate-600 mb-1">
+              {status === 'trial' ? 'Free Trial Expires' : 'Subscription Expires'}
+            </p>
+            {isExpired ? (
+              <p className="text-lg font-bold text-red-600">Expired</p>
+            ) : (
+              <div className="flex items-center space-x-4">
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-slate-900">{timeLeft.days}</p>
+                  <p className="text-xs text-slate-500">Days</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-slate-900">{timeLeft.hours}</p>
+                  <p className="text-xs text-slate-500">Hours</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-slate-900">{timeLeft.minutes}</p>
+                  <p className="text-xs text-slate-500">Min</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-slate-900">{timeLeft.seconds}</p>
+                  <p className="text-xs text-slate-500">Sec</p>
+                </div>
+              </div>
+            )}
+          </div>
+          <Timer className="w-8 h-8 text-blue-500" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function InstanceManagementPage() {
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [isGeneratingQR, setIsGeneratingQR] = useState(false);
@@ -45,6 +117,12 @@ export function InstanceManagementPage() {
   const { data: instanceData, isLoading } = useQuery<{instances: WhatsAppInstance[], maxInstances: number, canAddMore: boolean}>({
     queryKey: ['/api/whatsapp/instances'],
     refetchInterval: 1000, // Poll every 1 second for instant connection feedback
+  });
+
+  // Fetch subscription data for countdown timer
+  const { data: subscriptionData } = useQuery({
+    queryKey: ['/api/subscription/current'],
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   const instances = instanceData?.instances || [];
@@ -205,6 +283,14 @@ export function InstanceManagementPage() {
         <h1 className="text-3xl font-bold text-slate-900">Instance Management</h1>
         <p className="text-slate-600 mt-2">Manage your WhatsApp instances and connections</p>
       </div>
+
+      {/* Subscription Countdown */}
+      {subscriptionData?.subscription && (
+        <SubscriptionCountdown 
+          endDate={subscriptionData.subscription.endDate}
+          status={subscriptionData.subscription.status}
+        />
+      )}
 
       {/* QR Code Section */}
       {(qrCode && selectedInstanceId) && (
