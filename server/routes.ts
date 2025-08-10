@@ -1200,7 +1200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error) {
       console.error('❌ Failed to convert to trial:', error);
-      res.status(500).json({ message: 'Failed to convert subscription', error: error.message });
+      res.status(500).json({ message: 'Failed to convert subscription', error: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 

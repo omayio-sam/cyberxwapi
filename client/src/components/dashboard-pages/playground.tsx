@@ -86,11 +86,16 @@ export function PlaygroundPage() {
       Papa.parse(file, {
         header: true,
         complete: (results) => {
+          console.log('📄 CSV Parse Results:', results.data.length, 'rows');
           const contacts: Contact[] = [];
-          results.data.forEach((row: any) => {
+          results.data.forEach((row: any, index: number) => {
             // Look for phone number in common column names
-            const phone = row.phone || row.Phone || row.phoneNumber || row.PhoneNumber || row.number || row.Number;
-            const name = row.name || row.Name || row.displayName || row.DisplayName || '';
+            const phone = row.phone || row.Phone || row.phoneNumber || row.PhoneNumber || row.number || row.Number || row.mobile || row.Mobile;
+            const name = row.name || row.Name || row.displayName || row.DisplayName || row.firstName || row.FirstName || '';
+            
+            if (index < 3) {
+              console.log(`📄 CSV Row ${index}:`, { phone, name, row });
+            }
             
             if (phone && phone.toString().trim()) {
               contacts.push({
@@ -99,9 +104,13 @@ export function PlaygroundPage() {
               });
             }
           });
+          console.log('📄 CSV Parsed:', contacts.length, 'contacts');
           resolve(contacts);
         },
-        error: (error) => reject(error)
+        error: (error) => {
+          console.error('📄 CSV Parse Error:', error);
+          reject(error);
+        }
       });
     });
   };
@@ -112,27 +121,47 @@ export function PlaygroundPage() {
       reader.onload = (e) => {
         try {
           const vcfContent = e.target?.result as string;
-          const contacts: Contact[] = [];
-          const vcardBlocks = vcfContent.split(/BEGIN:VCARD[\s\S]*?END:VCARD/gi);
+          console.log('📱 VCF Content Length:', vcfContent.length);
           
-          vcardBlocks.forEach(block => {
-            if (!block.trim()) return;
+          const contacts: Contact[] = [];
+          // Split by BEGIN:VCARD and process each vCard
+          const vcardBlocks = vcfContent.split(/BEGIN:VCARD/gi);
+          console.log('📱 VCF Blocks Found:', vcardBlocks.length - 1); // First element is empty
+          
+          vcardBlocks.forEach((block, index) => {
+            if (!block.trim() || index === 0) return; // Skip empty and first block
             
-            const nameMatch = block.match(/FN:(.*)/i);
-            const phoneMatch = block.match(/TEL[^:]*:(.*)/i);
+            // Add BEGIN:VCARD back and ensure it ends with END:VCARD
+            const fullBlock = 'BEGIN:VCARD' + block;
             
-            if (phoneMatch) {
-              const phone = phoneMatch[1].replace(/\D/g, ''); // Remove non-digits
-              if (phone) {
-                contacts.push({
-                  phone: '+' + phone,
-                  name: nameMatch ? nameMatch[1].trim() : undefined
-                });
-              }
+            if (index < 3) {
+              console.log(`📱 VCF Block ${index}:`, fullBlock.substring(0, 200) + '...');
+            }
+            
+            const nameMatch = fullBlock.match(/FN:(.*?)(?:\r?\n|$)/i);
+            const phoneMatches = fullBlock.match(/TEL[^:]*:(.*?)(?:\r?\n|$)/gi);
+            
+            if (phoneMatches) {
+              phoneMatches.forEach(phoneMatch => {
+                const phoneValue = phoneMatch.split(':')[1];
+                if (phoneValue) {
+                  // Clean phone number but preserve + if present
+                  const cleanedPhone = phoneValue.trim().replace(/[^\d+]/g, '');
+                  if (cleanedPhone.length >= 10) { // Valid phone number
+                    contacts.push({
+                      phone: cleanedPhone.startsWith('+') ? cleanedPhone : '+' + cleanedPhone,
+                      name: nameMatch ? nameMatch[1].trim() : undefined
+                    });
+                  }
+                }
+              });
             }
           });
+          
+          console.log('📱 VCF Parsed:', contacts.length, 'contacts');
           resolve(contacts);
         } catch (error) {
+          console.error('📱 VCF Parse Error:', error);
           reject(error);
         }
       };
@@ -152,11 +181,17 @@ export function PlaygroundPage() {
           const worksheet = workbook.Sheets[sheetName];
           const jsonData = XLSX.utils.sheet_to_json(worksheet);
           
+          console.log('📊 Excel Parse Results:', jsonData.length, 'rows');
           const contacts: Contact[] = [];
-          jsonData.forEach((row: any) => {
+          
+          jsonData.forEach((row: any, index: number) => {
             // Look for phone number in common column names
-            const phone = row.phone || row.Phone || row.phoneNumber || row.PhoneNumber || row.number || row.Number;
-            const name = row.name || row.Name || row.displayName || row.DisplayName || '';
+            const phone = row.phone || row.Phone || row.phoneNumber || row.PhoneNumber || row.number || row.Number || row.mobile || row.Mobile;
+            const name = row.name || row.Name || row.displayName || row.DisplayName || row.firstName || row.FirstName || '';
+            
+            if (index < 3) {
+              console.log(`📊 Excel Row ${index}:`, { phone, name, row });
+            }
             
             if (phone && phone.toString().trim()) {
               contacts.push({
@@ -165,8 +200,11 @@ export function PlaygroundPage() {
               });
             }
           });
+          
+          console.log('📊 Excel Parsed:', contacts.length, 'contacts');
           resolve(contacts);
         } catch (error) {
+          console.error('📊 Excel Parse Error:', error);
           reject(error);
         }
       };
