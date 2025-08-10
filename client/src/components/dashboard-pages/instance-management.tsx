@@ -186,8 +186,8 @@ export function InstanceManagementPage() {
           throw new Error('Please enter your phone number');
         }
         
-        // Generate pair code from Baileys via API
-        const response = await apiRequest('POST', '/api/whatsapp/generate-pair-code', {
+        // Generate pair code from Baileys via API using instance-specific endpoint
+        const response = await apiRequest('POST', `/api/whatsapp/${instanceId}/pair-code`, {
           phoneNumber: phoneNumberForPairing
         });
         const contentType = response.headers.get('content-type');

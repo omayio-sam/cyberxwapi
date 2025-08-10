@@ -396,7 +396,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Generate pair code for WhatsApp connection
+  // Generate pair code for WhatsApp connection (instance-specific)
+  app.post('/api/whatsapp/:instanceId/pair-code', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { instanceId } = req.params;
+    const { phoneNumber } = req.body;
+    
+    try {
+      if (!phoneNumber) {
+        return res.status(400).json({ message: 'Phone number is required for pair code generation' });
+      }
+
+      // Verify the instance belongs to the user
+      const instance = await storage.getInstanceByInstanceId(instanceId);
+      if (!instance || instance.userId.toString() !== authReq.user.userId) {
+        return res.status(404).json({ message: 'Instance not found' });
+      }
+
+      // First clear any existing broken sessions and reset database status
+      await whatsappService.clearSession(authReq.user.userId);
+      
+      // Update instance status to disconnected before generating new pair code
+      await storage.updateInstance(instance._id, {
+        isConnected: false,
+        qrCode: undefined,
+        qrExpiry: undefined,
+        pairCode: undefined,
+        pairCodeExpiry: undefined,
+        phoneNumber: undefined
+      });
+      
+      console.log('Generating fresh pair code for instance:', instanceId, 'user:', authReq.user.userId, 'phone:', phoneNumber);
+      const result = await whatsappService.initializeSession(authReq.user.userId, true, phoneNumber);
+      res.json({ pairCode: result?.pairCode || null });
+    } catch (error) {
+      console.error('Pair code generation error:', error);
+      res.status(500).json({ message: 'Failed to generate pair code' });
+    }
+  });
+
+  // Generate pair code for WhatsApp connection (legacy endpoint)
   app.post('/api/whatsapp/generate-pair-code', authenticateToken, checkSubscription, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     const { phoneNumber } = req.body;
