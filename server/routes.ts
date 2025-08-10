@@ -400,14 +400,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     try {
       const instances = await storage.getInstancesByUserId(authReq.user.userId);
+      // Sort instances by creation date to ensure consistent numbering
+      const sortedInstances = instances.sort((a, b) => 
+        new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+      );
+      
       const instancesWithStatus = await Promise.all(
-        instances.map(async (instance) => {
+        sortedInstances.map(async (instance, index) => {
           const statusInfo = await whatsappService.getSessionStatus(authReq.user.userId);
+          const userInstanceNumber = index + 1; // Sequential numbering based on user's instances (1, 2, 3, etc.)
+          
           return {
             id: instance._id,
             instanceId: instance.instanceId, // Keep internal ID for backend operations
-            sequentialNumber: instance.sequentialNumber,
-            displayName: `Instance ${instance.sequentialNumber || 1}`, // Client-safe display name
+            sequentialNumber: userInstanceNumber, // User-specific sequential number
+            displayName: userInstanceNumber.toString(), // Simple number display (1, 2, 3)
             phoneNumber: statusInfo.phoneNumber || 'Not connected',
             status: statusInfo.isConnected ? 'connected' : 'disconnected',
             lastConnected: statusInfo.isConnected ? new Date().toISOString() : undefined,

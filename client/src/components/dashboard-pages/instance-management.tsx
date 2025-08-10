@@ -222,7 +222,7 @@ export function InstanceManagementPage() {
               </div>
               <div className="text-center">
                 <p className="text-sm text-slate-600 mb-2">
-                  Instance: <span className="font-mono bg-slate-100 px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.displayName || 'Instance 1'}</span>
+                  Instance: <span className="font-mono bg-slate-100 px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.displayName || '1'}</span>
                 </p>
                 <p className="text-xs text-slate-500">
                   Open WhatsApp on your phone, go to Settings → Linked Devices → Link a Device, and scan this QR code
@@ -303,7 +303,7 @@ export function InstanceManagementPage() {
                   {instances.map((instance) => (
                     <TableRow key={instance.id} className="border-none hover:bg-muted/50">
                       <TableCell className="font-mono text-sm bg-muted px-2 py-1 rounded text-foreground">
-                        {instance.displayName || `Instance ${instance.sequentialNumber || 1}`}
+                        {instance.displayName}
                       </TableCell>
                       <TableCell className="text-foreground">
                         <div className="flex items-center space-x-2">
