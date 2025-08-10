@@ -191,6 +191,8 @@ export type InstanceType = {
   sessionData?: any;
   qrCode?: string;
   qrExpiry?: Date;
+  pairCode?: string;
+  pairCodeExpiry?: Date;
   status: 'active' | 'inactive' | 'expired';
   subscriptionId?: string;
   webhookUrl?: string;
