@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
 import { 
   Send, 
   Code, 
@@ -18,7 +20,13 @@ import {
   XCircle, 
   Clock,
   Terminal,
-  Globe
+  Globe,
+  Upload,
+  Users,
+  FileText,
+  Database,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 
 interface SendMessageResponse {
@@ -27,11 +35,36 @@ interface SendMessageResponse {
   error?: string;
 }
 
+interface BulkMessageResponse {
+  success: boolean;
+  totalRecipients: number;
+  successCount: number;
+  failureCount: number;
+  errors?: string[];
+}
+
+interface Contact {
+  name?: string;
+  phone: string;
+}
+
+interface SystemRecipient {
+  phoneNumber: string;
+  name?: string;
+  lastMessageDate: string;
+  messageCount: number;
+}
+
 export function PlaygroundPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('text');
   const [response, setResponse] = useState<SendMessageResponse | null>(null);
+  const [bulkResponse, setBulkResponse] = useState<BulkMessageResponse | null>(null);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [bulkMessage, setBulkMessage] = useState('');
+  const [activeTab, setActiveTab] = useState('single');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   // Get user's API keys
@@ -39,22 +72,165 @@ export function PlaygroundPage() {
     queryKey: ['/api/user/api-keys'],
   });
   
+  // Get system recipients (users who have received messages before)
+  const { data: systemRecipients = [], refetch: refetchRecipients } = useQuery<SystemRecipient[]>({
+    queryKey: ['/api/dashboard/system-recipients'],
+    enabled: activeTab === 'system',
+  });
+  
   const activeApiKey = apiKeys.find(key => key.isActive);
+
+  // File parsing functions
+  const parseCSV = (file: File): Promise<Contact[]> => {
+    return new Promise((resolve, reject) => {
+      Papa.parse(file, {
+        header: true,
+        complete: (results) => {
+          const contacts: Contact[] = [];
+          results.data.forEach((row: any) => {
+            // Look for phone number in common column names
+            const phone = row.phone || row.Phone || row.phoneNumber || row.PhoneNumber || row.number || row.Number;
+            const name = row.name || row.Name || row.displayName || row.DisplayName || '';
+            
+            if (phone && phone.toString().trim()) {
+              contacts.push({
+                phone: phone.toString().trim(),
+                name: name ? name.toString().trim() : undefined
+              });
+            }
+          });
+          resolve(contacts);
+        },
+        error: (error) => reject(error)
+      });
+    });
+  };
+
+  const parseVCF = (file: File): Promise<Contact[]> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const vcfContent = e.target?.result as string;
+          const contacts: Contact[] = [];
+          const vcardBlocks = vcfContent.split(/BEGIN:VCARD[\s\S]*?END:VCARD/gi);
+          
+          vcardBlocks.forEach(block => {
+            if (!block.trim()) return;
+            
+            const nameMatch = block.match(/FN:(.*)/i);
+            const phoneMatch = block.match(/TEL[^:]*:(.*)/i);
+            
+            if (phoneMatch) {
+              const phone = phoneMatch[1].replace(/\D/g, ''); // Remove non-digits
+              if (phone) {
+                contacts.push({
+                  phone: '+' + phone,
+                  name: nameMatch ? nameMatch[1].trim() : undefined
+                });
+              }
+            }
+          });
+          resolve(contacts);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      reader.onerror = () => reject(new Error('Failed to read VCF file'));
+      reader.readAsText(file);
+    });
+  };
+
+  const parseExcel = (file: File): Promise<Contact[]> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target?.result as ArrayBuffer);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[sheetName];
+          const jsonData = XLSX.utils.sheet_to_json(worksheet);
+          
+          const contacts: Contact[] = [];
+          jsonData.forEach((row: any) => {
+            // Look for phone number in common column names
+            const phone = row.phone || row.Phone || row.phoneNumber || row.PhoneNumber || row.number || row.Number;
+            const name = row.name || row.Name || row.displayName || row.DisplayName || '';
+            
+            if (phone && phone.toString().trim()) {
+              contacts.push({
+                phone: phone.toString().trim(),
+                name: name ? name.toString().trim() : undefined
+              });
+            }
+          });
+          resolve(contacts);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      reader.onerror = () => reject(new Error('Failed to read Excel file'));
+      reader.readAsArrayBuffer(file);
+    });
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      let parsedContacts: Contact[] = [];
+      
+      if (file.type === 'text/csv' || file.name.endsWith('.csv')) {
+        parsedContacts = await parseCSV(file);
+      } else if (file.name.endsWith('.vcf')) {
+        parsedContacts = await parseVCF(file);
+      } else if (file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' || 
+                 file.type === 'application/vnd.ms-excel' ||
+                 file.name.endsWith('.xlsx') || 
+                 file.name.endsWith('.xls')) {
+        parsedContacts = await parseExcel(file);
+      } else {
+        toast({
+          title: "Unsupported File Type",
+          description: "Please upload a CSV, VCF, or Excel file.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setContacts(parsedContacts);
+      toast({
+        title: "File Parsed Successfully",
+        description: `Found ${parsedContacts.length} contacts in your file.`,
+      });
+    } catch (error) {
+      console.error('Error parsing file:', error);
+      toast({
+        title: "Parse Error",
+        description: "Failed to parse the uploaded file. Please check the format.",
+        variant: "destructive",
+      });
+    }
+    
+    // Clear the input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const sendMessageMutation = useMutation({
     mutationFn: async (data: { to: string; message: string; messageType: string }) => {
-      // Use the dashboard testing endpoint which uses JWT authentication
       const response = await apiRequest('POST', '/api/dashboard/send-message', {
         to: data.to,
         message: data.message
       });
       
-      // Check if the response is JSON
       const contentType = response.headers.get('content-type');
       if (contentType && contentType.includes('application/json')) {
         return await response.json();
       } else {
-        // If not JSON, get text and throw error
         const text = await response.text();
         throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}`);
       }
@@ -62,7 +238,6 @@ export function PlaygroundPage() {
     onSuccess: (data) => {
       setResponse(data);
       if (data.success) {
-        // Invalidate all related caches to update the entire system
         queryClient.invalidateQueries({ queryKey: ['/api/user/messages'] });
         queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
         queryClient.invalidateQueries({ queryKey: ['/api/user/profile'] });
@@ -73,10 +248,8 @@ export function PlaygroundPage() {
           description: `Message sent successfully! System updated across all areas.`,
         });
         
-        // Clear form after successful send
         setPhoneNumber('');
         setMessage('');
-        console.log('🔄 System caches invalidated - UI will refresh with latest data');
       } else {
         toast({
           title: "Message Failed",
@@ -87,6 +260,93 @@ export function PlaygroundPage() {
     },
     onError: (error) => {
       setResponse({ success: false, error: error.message });
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
+  const bulkMessageMutation = useMutation({
+    mutationFn: async (data: { recipients: Contact[]; message: string }) => {
+      const response = await apiRequest('POST', '/api/dashboard/send-bulk-message', data);
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        return await response.json();
+      } else {
+        const text = await response.text();
+        throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}`);
+      }
+    },
+    onSuccess: (data) => {
+      setBulkResponse(data);
+      if (data.success || data.successCount > 0) {
+        queryClient.invalidateQueries({ queryKey: ['/api/user/messages'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user/profile'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/dashboard/system-recipients'] });
+        
+        toast({
+          title: "✅ Bulk Message Sent",
+          description: `Successfully sent to ${data.successCount} out of ${data.totalRecipients} recipients.`,
+        });
+        
+        setBulkMessage('');
+        setContacts([]);
+      } else {
+        toast({
+          title: "Bulk Message Failed",
+          description: `All ${data.failureCount} messages failed to send.`,
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error) => {
+      setBulkResponse({ success: false, totalRecipients: 0, successCount: 0, failureCount: 0, errors: [error.message] });
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
+  const sendToSystemRecipientsMutation = useMutation({
+    mutationFn: async (data: { message: string }) => {
+      const response = await apiRequest('POST', '/api/dashboard/send-to-system-recipients', data);
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        return await response.json();
+      } else {
+        const text = await response.text();
+        throw new Error(`Server returned non-JSON response: ${text.substring(0, 100)}`);
+      }
+    },
+    onSuccess: (data) => {
+      setBulkResponse(data);
+      if (data.success || data.successCount > 0) {
+        queryClient.invalidateQueries({ queryKey: ['/api/user/messages'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user/api-keys'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/user/profile'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/dashboard/system-recipients'] });
+        
+        toast({
+          title: "✅ System Broadcast Sent",
+          description: `Successfully sent to ${data.successCount} out of ${data.totalRecipients} system recipients.`,
+        });
+        
+        setBulkMessage('');
+      } else {
+        toast({
+          title: "System Broadcast Failed",
+          description: `All ${data.failureCount} messages failed to send.`,
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error) => {
+      setBulkResponse({ success: false, totalRecipients: 0, successCount: 0, failureCount: 0, errors: [error.message] });
       toast({
         title: "Error",
         description: error.message,
@@ -109,6 +369,46 @@ export function PlaygroundPage() {
       to: phoneNumber,
       message,
       messageType
+    });
+  };
+
+  const handleSendBulkMessage = () => {
+    if (!bulkMessage.trim()) {
+      toast({
+        title: "Missing Message",
+        description: "Please enter a message to send.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (contacts.length === 0) {
+      toast({
+        title: "No Recipients",
+        description: "Please upload a file with contacts or add recipients manually.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    bulkMessageMutation.mutate({
+      recipients: contacts,
+      message: bulkMessage
+    });
+  };
+
+  const handleSendToSystemRecipients = () => {
+    if (!bulkMessage.trim()) {
+      toast({
+        title: "Missing Message",
+        description: "Please enter a message to send.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    sendToSystemRecipientsMutation.mutate({
+      message: bulkMessage
     });
   };
 
@@ -143,235 +443,456 @@ export function PlaygroundPage() {
 const data = await response.json();
 console.log(data);`;
 
-  const pythonExample = `import requests
-
-url = "https://your-domain.replit.app/api/send-message"
-headers = {
-    "Content-Type": "application/json",
-    "X-API-Key": "your-api-key-here"
-}
-payload = {
-    "to": "${phoneNumber || '+254712345678'}",
-    "message": "${message || 'Hello from CYBERX API!'}"
-}
-
-response = requests.post(url, json=payload, headers=headers)
-data = response.json()
-print(data)`;
-
-  const phpExample = `<?php
-$url = 'https://your-domain.replit.app/api/send-message';
-$data = array(
-    'to' => '${phoneNumber || '+254712345678'}',
-    'message' => '${message || 'Hello from CYBERX API!'}'
-);
-
-$options = array(
-    'http' => array(
-        'header'  => "Content-type: application/json\\r\\nX-API-Key: your-api-key-here\\r\\n",
-        'method'  => 'POST',
-        'content' => json_encode($data)
-    )
-);
-
-$context = stream_context_create($options);
-$result = file_get_contents($url, false, $context);
-$response = json_decode($result, true);
-
-print_r($response);
-?>`;
-
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-slate-900">API Playground</h1>
-        <p className="text-slate-600 mt-2">Test your WhatsApp API integration in real-time</p>
+        <p className="text-slate-600 mt-2">Test your WhatsApp API with single messages, bulk uploads, or system broadcasts</p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Testing Form */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center space-x-2">
-              <Terminal className="w-5 h-5" />
-              <span>Test Your API</span>
-            </CardTitle>
-            <p className="text-sm text-slate-600 mt-1">
-              This form sends messages directly through your dashboard for testing. For production use, implement the API examples shown below.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label htmlFor="phoneNumber">Phone Number</Label>
-              <Input
-                id="phoneNumber"
-                placeholder="+254712345678"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-                className="mt-1"
-              />
-              <p className="text-xs text-slate-500 mt-1">
-                Include country code (e.g., +254 for Kenya)
-              </p>
-            </div>
+      {/* Main Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="single">Single Message</TabsTrigger>
+          <TabsTrigger value="bulk">Bulk Messages</TabsTrigger>
+          <TabsTrigger value="system">System Recipients</TabsTrigger>
+        </TabsList>
 
-            <div>
-              <Label htmlFor="messageType">Message Type</Label>
-              <Select value={messageType} onValueChange={setMessageType}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="text">Text Message</SelectItem>
-                  <SelectItem value="image">Image (Coming Soon)</SelectItem>
-                  <SelectItem value="document">Document (Coming Soon)</SelectItem>
-                  <SelectItem value="audio">Audio (Coming Soon)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+        {/* Single Message Tab */}
+        <TabsContent value="single" className="space-y-6">
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* Testing Form */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2">
+                  <Terminal className="w-5 h-5" />
+                  <span>Test Your API</span>
+                </CardTitle>
+                <p className="text-sm text-slate-600 mt-1">
+                  Send a single message to test your WhatsApp integration.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label htmlFor="phoneNumber">Phone Number</Label>
+                  <Input
+                    id="phoneNumber"
+                    placeholder="+254712345678"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    className="mt-1"
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Include country code (e.g., +254 for Kenya)
+                  </p>
+                </div>
 
-            <div>
-              <Label htmlFor="message">Message</Label>
-              <Textarea
-                id="message"
-                placeholder="Type your message here..."
-                rows={4}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="mt-1"
-              />
-              <p className="text-xs text-slate-500 mt-1">
-                Maximum 4096 characters
-              </p>
-            </div>
+                <div>
+                  <Label htmlFor="messageType">Message Type</Label>
+                  <Select value={messageType} onValueChange={setMessageType}>
+                    <SelectTrigger className="mt-1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="text">Text Message</SelectItem>
+                      <SelectItem value="image">Image (Coming Soon)</SelectItem>
+                      <SelectItem value="document">Document (Coming Soon)</SelectItem>
+                      <SelectItem value="audio">Audio (Coming Soon)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <Button 
-              onClick={handleSendMessage}
-              disabled={sendMessageMutation.isPending}
-              className="w-full"
-            >
-              {sendMessageMutation.isPending ? (
-                <>
-                  <Clock className="w-4 h-4 mr-2 animate-spin" />
-                  Sending...
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4 mr-2" />
-                  Send Message
-                </>
-              )}
-            </Button>
+                <div>
+                  <Label htmlFor="message">Message</Label>
+                  <Textarea
+                    id="message"
+                    placeholder="Type your message here..."
+                    rows={4}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    className="mt-1"
+                  />
+                  <p className="text-xs text-slate-500 mt-1">
+                    Maximum 4096 characters
+                  </p>
+                </div>
 
-            {/* Response */}
-            {response && (
-              <div className="mt-4 p-4 rounded-lg border">
-                <div className="flex items-center space-x-2 mb-2">
-                  {response.success ? (
+                <Button 
+                  onClick={handleSendMessage}
+                  disabled={sendMessageMutation.isPending}
+                  className="w-full"
+                >
+                  {sendMessageMutation.isPending ? (
                     <>
-                      <CheckCircle className="w-5 h-5 text-green-500" />
-                      <span className="font-semibold text-green-700">Success</span>
+                      <Clock className="w-4 h-4 mr-2 animate-spin" />
+                      Sending...
                     </>
                   ) : (
                     <>
-                      <XCircle className="w-5 h-5 text-red-500" />
-                      <span className="font-semibold text-red-700">Error</span>
+                      <Send className="w-4 h-4 mr-2" />
+                      Send Message
                     </>
                   )}
+                </Button>
+
+                {/* Response */}
+                {response && (
+                  <div className="mt-4 p-4 rounded-lg border">
+                    <div className="flex items-center space-x-2 mb-2">
+                      {response.success ? (
+                        <>
+                          <CheckCircle className="w-5 h-5 text-green-500" />
+                          <span className="font-semibold text-green-700">Success</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="w-5 h-5 text-red-500" />
+                          <span className="font-semibold text-red-700">Error</span>
+                        </>
+                      )}
+                    </div>
+                    <pre className="text-sm bg-slate-50 p-3 rounded overflow-x-auto">
+                      {JSON.stringify(response, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Code Examples */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2">
+                  <Code className="w-5 h-5" />
+                  <span>Code Examples</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Tabs defaultValue="curl" className="w-full">
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="curl">cURL</TabsTrigger>
+                    <TabsTrigger value="javascript">JavaScript</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="curl" className="mt-4">
+                    <div className="relative">
+                      <pre className="text-sm bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto">
+                        {curlExample}
+                      </pre>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(curlExample)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="javascript" className="mt-4">
+                    <div className="relative">
+                      <pre className="text-sm bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto">
+                        {jsExample}
+                      </pre>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="absolute top-2 right-2"
+                        onClick={() => copyToClipboard(jsExample)}
+                      >
+                        <Copy className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TabsContent>
+                </Tabs>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Bulk Messages Tab */}
+        <TabsContent value="bulk" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <Users className="w-5 h-5" />
+                <span>Bulk Messaging</span>
+              </CardTitle>
+              <p className="text-sm text-slate-600 mt-1">
+                Upload CSV, VCF, or Excel files to send messages to multiple recipients at once.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* File Upload Section */}
+              <div className="border-2 border-dashed border-slate-300 rounded-lg p-6">
+                <div className="text-center">
+                  <Upload className="w-12 h-12 text-slate-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-slate-900 mb-2">Upload Contact File</h3>
+                  <p className="text-sm text-slate-600 mb-4">
+                    Supported formats: CSV, VCF (vCard), Excel (.xlsx, .xls)
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.vcf,.xlsx,.xls"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <Button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="mb-4"
+                  >
+                    <FileText className="w-4 h-4 mr-2" />
+                    Choose File
+                  </Button>
+                  <div className="text-xs text-slate-500">
+                    <p>Expected columns: phone, name (optional)</p>
+                    <p>CSV headers: phone, name | VCF: FN, TEL | Excel: any sheet with phone/name columns</p>
+                  </div>
                 </div>
-                <pre className="text-sm bg-slate-50 p-3 rounded overflow-x-auto">
-                  {JSON.stringify(response, null, 2)}
-                </pre>
               </div>
-            )}
-          </CardContent>
-        </Card>
 
-        {/* Code Examples */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center space-x-2">
-              <Code className="w-5 h-5" />
-              <span>Code Examples</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="curl" className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="curl">cURL</TabsTrigger>
-                <TabsTrigger value="javascript">JavaScript</TabsTrigger>
-                <TabsTrigger value="python">Python</TabsTrigger>
-                <TabsTrigger value="php">PHP</TabsTrigger>
-              </TabsList>
+              {/* Contacts Preview */}
+              {contacts.length > 0 && (
+                <div>
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 className="font-semibold text-slate-900">
+                      Loaded Contacts ({contacts.length})
+                    </h4>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setContacts([])}
+                    >
+                      Clear All
+                    </Button>
+                  </div>
+                  <div className="max-h-40 overflow-y-auto border rounded-lg">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50">
+                        <tr>
+                          <th className="text-left p-2 border-b">Name</th>
+                          <th className="text-left p-2 border-b">Phone</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {contacts.slice(0, 10).map((contact, index) => (
+                          <tr key={index} className="border-b">
+                            <td className="p-2">{contact.name || 'No name'}</td>
+                            <td className="p-2 font-mono">{contact.phone}</td>
+                          </tr>
+                        ))}
+                        {contacts.length > 10 && (
+                          <tr>
+                            <td colSpan={2} className="p-2 text-center text-slate-500">
+                              ... and {contacts.length - 10} more contacts
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
-              <TabsContent value="curl" className="mt-4">
-                <div className="relative">
-                  <pre className="text-sm bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto">
-                    {curlExample}
-                  </pre>
+              {/* Message Input */}
+              <div>
+                <Label htmlFor="bulkMessage">Message</Label>
+                <Textarea
+                  id="bulkMessage"
+                  placeholder="Type your message here..."
+                  rows={4}
+                  value={bulkMessage}
+                  onChange={(e) => setBulkMessage(e.target.value)}
+                  className="mt-1"
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  This message will be sent to all loaded contacts
+                </p>
+              </div>
+
+              {/* Send Button */}
+              <Button 
+                onClick={handleSendBulkMessage}
+                disabled={bulkMessageMutation.isPending || contacts.length === 0}
+                className="w-full"
+              >
+                {bulkMessageMutation.isPending ? (
+                  <>
+                    <Clock className="w-4 h-4 mr-2 animate-spin" />
+                    Sending to {contacts.length} recipients...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    Send to {contacts.length} Recipients
+                  </>
+                )}
+              </Button>
+
+              {/* Bulk Response */}
+              {bulkResponse && (
+                <div className="mt-4 p-4 rounded-lg border">
+                  <div className="flex items-center space-x-2 mb-2">
+                    {bulkResponse.successCount > 0 ? (
+                      <>
+                        <CheckCircle className="w-5 h-5 text-green-500" />
+                        <span className="font-semibold text-green-700">Bulk Send Complete</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-5 h-5 text-red-500" />
+                        <span className="font-semibold text-red-700">Bulk Send Failed</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="text-sm space-y-1">
+                    <p>Total Recipients: {bulkResponse.totalRecipients}</p>
+                    <p className="text-green-600">Successful: {bulkResponse.successCount}</p>
+                    <p className="text-red-600">Failed: {bulkResponse.failureCount}</p>
+                  </div>
+                  {bulkResponse.errors && bulkResponse.errors.length > 0 && (
+                    <div className="mt-3">
+                      <h5 className="font-semibold text-red-700 mb-1">Errors:</h5>
+                      <ul className="text-sm text-red-600 space-y-1">
+                        {bulkResponse.errors.slice(0, 5).map((error, index) => (
+                          <li key={index}>• {error}</li>
+                        ))}
+                        {bulkResponse.errors.length > 5 && (
+                          <li>... and {bulkResponse.errors.length - 5} more errors</li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* System Recipients Tab */}
+        <TabsContent value="system" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center space-x-2">
+                <Database className="w-5 h-5" />
+                <span>System Recipients</span>
+              </CardTitle>
+              <p className="text-sm text-slate-600 mt-1">
+                Send messages to all users who have previously received messages from your system.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Recipients List */}
+              <div>
+                <div className="flex justify-between items-center mb-3">
+                  <h4 className="font-semibold text-slate-900">
+                    System Recipients ({systemRecipients.length})
+                  </h4>
                   <Button
-                    size="sm"
                     variant="outline"
-                    className="absolute top-2 right-2"
-                    onClick={() => copyToClipboard(curlExample)}
+                    size="sm"
+                    onClick={() => refetchRecipients()}
                   >
-                    <Copy className="w-4 h-4" />
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                    Refresh
                   </Button>
                 </div>
-              </TabsContent>
+                
+                {systemRecipients.length > 0 ? (
+                  <div className="max-h-60 overflow-y-auto border rounded-lg">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50">
+                        <tr>
+                          <th className="text-left p-2 border-b">Phone Number</th>
+                          <th className="text-left p-2 border-b">Messages Received</th>
+                          <th className="text-left p-2 border-b">Last Message</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {systemRecipients.map((recipient, index) => (
+                          <tr key={index} className="border-b">
+                            <td className="p-2 font-mono">{recipient.phoneNumber}</td>
+                            <td className="p-2">{recipient.messageCount}</td>
+                            <td className="p-2">{new Date(recipient.lastMessageDate).toLocaleDateString()}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center py-8 border rounded-lg">
+                    <AlertCircle className="w-12 h-12 text-slate-400 mx-auto mb-3" />
+                    <p className="text-slate-600">No system recipients found</p>
+                    <p className="text-sm text-slate-500">Recipients will appear here after you send your first messages</p>
+                  </div>
+                )}
+              </div>
 
-              <TabsContent value="javascript" className="mt-4">
-                <div className="relative">
-                  <pre className="text-sm bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto">
-                    {jsExample}
-                  </pre>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="absolute top-2 right-2"
-                    onClick={() => copyToClipboard(jsExample)}
-                  >
-                    <Copy className="w-4 h-4" />
-                  </Button>
-                </div>
-              </TabsContent>
+              {/* Message Input */}
+              <div>
+                <Label htmlFor="systemMessage">Broadcast Message</Label>
+                <Textarea
+                  id="systemMessage"
+                  placeholder="Type your broadcast message here..."
+                  rows={4}
+                  value={bulkMessage}
+                  onChange={(e) => setBulkMessage(e.target.value)}
+                  className="mt-1"
+                />
+                <p className="text-xs text-slate-500 mt-1">
+                  This message will be sent to all system recipients
+                </p>
+              </div>
 
-              <TabsContent value="python" className="mt-4">
-                <div className="relative">
-                  <pre className="text-sm bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto">
-                    {pythonExample}
-                  </pre>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="absolute top-2 right-2"
-                    onClick={() => copyToClipboard(pythonExample)}
-                  >
-                    <Copy className="w-4 h-4" />
-                  </Button>
-                </div>
-              </TabsContent>
+              {/* Send Button */}
+              <Button 
+                onClick={handleSendToSystemRecipients}
+                disabled={sendToSystemRecipientsMutation.isPending || systemRecipients.length === 0}
+                className="w-full"
+              >
+                {sendToSystemRecipientsMutation.isPending ? (
+                  <>
+                    <Clock className="w-4 h-4 mr-2 animate-spin" />
+                    Broadcasting to {systemRecipients.length} recipients...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    Broadcast to {systemRecipients.length} Recipients
+                  </>
+                )}
+              </Button>
 
-              <TabsContent value="php" className="mt-4">
-                <div className="relative">
-                  <pre className="text-sm bg-slate-900 text-slate-100 p-4 rounded-lg overflow-x-auto">
-                    {phpExample}
-                  </pre>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="absolute top-2 right-2"
-                    onClick={() => copyToClipboard(phpExample)}
-                  >
-                    <Copy className="w-4 h-4" />
-                  </Button>
+              {/* Bulk Response */}
+              {bulkResponse && activeTab === 'system' && (
+                <div className="mt-4 p-4 rounded-lg border">
+                  <div className="flex items-center space-x-2 mb-2">
+                    {bulkResponse.successCount > 0 ? (
+                      <>
+                        <CheckCircle className="w-5 h-5 text-green-500" />
+                        <span className="font-semibold text-green-700">Broadcast Complete</span>
+                      </>
+                    ) : (
+                      <>
+                        <XCircle className="w-5 h-5 text-red-500" />
+                        <span className="font-semibold text-red-700">Broadcast Failed</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="text-sm space-y-1">
+                    <p>Total Recipients: {bulkResponse.totalRecipients}</p>
+                    <p className="text-green-600">Successful: {bulkResponse.successCount}</p>
+                    <p className="text-red-600">Failed: {bulkResponse.failureCount}</p>
+                  </div>
                 </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* API Documentation Quick Reference */}
       <Card>

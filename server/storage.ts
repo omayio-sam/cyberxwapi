@@ -64,6 +64,7 @@ export interface IStorage {
   }): Promise<MessageHistoryType>;
   getMessageHistoryByUserId(userId: string, limit?: number): Promise<MessageHistoryType[]>;
   getMessageHistoryByInstanceId(instanceId: string, limit?: number): Promise<MessageHistoryType[]>;
+  getSystemRecipients(userId: string): Promise<Array<{ phoneNumber: string; messageCount: number; lastMessageDate: string }>>;
   updateMessageStatus(id: string, status: string, messageId?: string, errorMessage?: string): Promise<void>;
 }
 
@@ -581,6 +582,39 @@ export class SaaSStorage implements IStorage {
       return messages.map(msg => convertObjectId(msg.toObject()));
     } catch (error) {
       console.error('Error fetching message history by instance:', error);
+      return [];
+    }
+  }
+
+  async getSystemRecipients(userId: string): Promise<Array<{ phoneNumber: string; messageCount: number; lastMessageDate: string }>> {
+    try {
+      const systemRecipients = await MessageHistory.aggregate([
+        { $match: { userId: userId } },
+        { 
+          $group: {
+            _id: '$recipient',
+            messageCount: { $sum: 1 },
+            lastMessageDate: { $max: '$createdAt' }
+          }
+        },
+        { $sort: { lastMessageDate: -1 } },
+        {
+          $project: {
+            _id: 0,
+            phoneNumber: '$_id',
+            messageCount: 1,
+            lastMessageDate: 1
+          }
+        }
+      ]);
+      
+      return systemRecipients.map(recipient => ({
+        phoneNumber: recipient.phoneNumber,
+        messageCount: recipient.messageCount,
+        lastMessageDate: recipient.lastMessageDate.toISOString()
+      }));
+    } catch (error) {
+      console.error('Error fetching system recipients:', error);
       return [];
     }
   }

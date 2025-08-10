@@ -760,6 +760,252 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk messaging endpoint
+  app.post('/api/dashboard/send-bulk-message', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { recipients, message } = req.body;
+    
+    try {
+      if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'Recipients array is required and must not be empty'
+        });
+      }
+
+      if (!message || typeof message !== 'string' || message.trim() === '') {
+        return res.status(400).json({
+          success: false,
+          error: 'Message is required and must be a non-empty string'
+        });
+      }
+
+      // Check if WhatsApp is connected
+      const status = await whatsappService.getSessionStatus(authReq.user.userId);
+      if (!status.isConnected) {
+        return res.status(400).json({
+          success: false,
+          error: 'WhatsApp is not connected. Please generate and scan the QR code first.'
+        });
+      }
+
+      // Get user's instance for message history
+      const instance = await storage.getInstanceByUserId(authReq.user.userId);
+      if (!instance) {
+        return res.status(400).json({
+          success: false,
+          error: 'No WhatsApp instance found for user'
+        });
+      }
+
+      let successCount = 0;
+      let failureCount = 0;
+      const errors: string[] = [];
+
+      // Send messages to all recipients
+      for (const recipient of recipients) {
+        try {
+          const phoneNumber = recipient.phone || recipient;
+          if (!phoneNumber) {
+            failureCount++;
+            errors.push(`Invalid recipient: ${JSON.stringify(recipient)}`);
+            continue;
+          }
+
+          // Send message via WhatsApp
+          await whatsappService.sendMessage(authReq.user.userId, phoneNumber, message);
+          
+          // Create message history record
+          await storage.createMessageHistory({
+            userId: authReq.user.userId,
+            instanceId: instance._id,
+            recipient: phoneNumber,
+            message: message,
+            status: 'sent'
+          });
+
+          successCount++;
+        } catch (error) {
+          failureCount++;
+          const errorMsg = `Failed to send to ${recipient.phone || recipient}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+          errors.push(errorMsg);
+          console.error(errorMsg);
+        }
+      }
+
+      // Update API key usage statistics (add usage count)
+      const activeApiKey = await storage.getActiveApiKeyByUserId(authReq.user.userId);
+      if (activeApiKey) {
+        await storage.updateApiKey(activeApiKey._id, {
+          creditsUsed: (activeApiKey.creditsUsed || 0) + successCount,
+          lastUsedAt: new Date()
+        });
+      }
+
+      // Update user's last activity
+      await storage.updateUser(authReq.user.userId, {
+        lastLoginAt: new Date()
+      });
+
+      console.log('✅ Bulk message send complete:', {
+        userId: authReq.user.userId,
+        totalRecipients: recipients.length,
+        successCount,
+        failureCount,
+        timestamp: new Date().toISOString()
+      });
+
+      res.setHeader('Content-Type', 'application/json');
+      res.json({
+        success: successCount > 0,
+        totalRecipients: recipients.length,
+        successCount,
+        failureCount,
+        errors: errors.length > 0 ? errors : undefined
+      });
+      
+    } catch (error) {
+      console.error('Bulk message send error:', error);
+      res.setHeader('Content-Type', 'application/json');
+      res.status(500).json({
+        success: false,
+        totalRecipients: 0,
+        successCount: 0,
+        failureCount: 0,
+        errors: ['Failed to send bulk messages: ' + (error instanceof Error ? error.message : 'Unknown error')]
+      });
+    }
+  });
+
+  // Send message to all system recipients endpoint
+  app.post('/api/dashboard/send-to-system-recipients', authenticateToken, checkSubscription, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    const { message } = req.body;
+    
+    try {
+      if (!message || typeof message !== 'string' || message.trim() === '') {
+        return res.status(400).json({
+          success: false,
+          error: 'Message is required and must be a non-empty string'
+        });
+      }
+
+      // Check if WhatsApp is connected
+      const status = await whatsappService.getSessionStatus(authReq.user.userId);
+      if (!status.isConnected) {
+        return res.status(400).json({
+          success: false,
+          error: 'WhatsApp is not connected. Please generate and scan the QR code first.'
+        });
+      }
+
+      // Get all system recipients (unique phone numbers from message history)
+      const systemRecipients = await storage.getSystemRecipients(authReq.user.userId);
+      
+      if (systemRecipients.length === 0) {
+        return res.status(200).json({
+          success: true,
+          totalRecipients: 0,
+          successCount: 0,
+          failureCount: 0,
+          message: 'No system recipients found'
+        });
+      }
+
+      // Get user's instance for message history
+      const instance = await storage.getInstanceByUserId(authReq.user.userId);
+      if (!instance) {
+        return res.status(400).json({
+          success: false,
+          error: 'No WhatsApp instance found for user'
+        });
+      }
+
+      let successCount = 0;
+      let failureCount = 0;
+      const errors: string[] = [];
+
+      // Send messages to all system recipients
+      for (const recipient of systemRecipients) {
+        try {
+          // Send message via WhatsApp
+          await whatsappService.sendMessage(authReq.user.userId, recipient.phoneNumber, message);
+          
+          // Create message history record
+          await storage.createMessageHistory({
+            userId: authReq.user.userId,
+            instanceId: instance._id,
+            recipient: recipient.phoneNumber,
+            message: message,
+            status: 'sent'
+          });
+
+          successCount++;
+        } catch (error) {
+          failureCount++;
+          const errorMsg = `Failed to send to ${recipient.phoneNumber}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+          errors.push(errorMsg);
+          console.error(errorMsg);
+        }
+      }
+
+      // Update API key usage statistics (add usage count)
+      const activeApiKey = await storage.getActiveApiKeyByUserId(authReq.user.userId);
+      if (activeApiKey) {
+        await storage.updateApiKey(activeApiKey._id, {
+          creditsUsed: (activeApiKey.creditsUsed || 0) + successCount,
+          lastUsedAt: new Date()
+        });
+      }
+
+      // Update user's last activity
+      await storage.updateUser(authReq.user.userId, {
+        lastLoginAt: new Date()
+      });
+
+      console.log('✅ System broadcast complete:', {
+        userId: authReq.user.userId,
+        totalRecipients: systemRecipients.length,
+        successCount,
+        failureCount,
+        timestamp: new Date().toISOString()
+      });
+
+      res.setHeader('Content-Type', 'application/json');
+      res.json({
+        success: successCount > 0,
+        totalRecipients: systemRecipients.length,
+        successCount,
+        failureCount,
+        errors: errors.length > 0 ? errors : undefined
+      });
+      
+    } catch (error) {
+      console.error('System broadcast error:', error);
+      res.setHeader('Content-Type', 'application/json');
+      res.status(500).json({
+        success: false,
+        totalRecipients: 0,
+        successCount: 0,
+        failureCount: 0,
+        errors: ['Failed to send system broadcast: ' + (error instanceof Error ? error.message : 'Unknown error')]
+      });
+    }
+  });
+
+  // Get system recipients endpoint  
+  app.get('/api/dashboard/system-recipients', authenticateToken, async (req, res) => {
+    const authReq = req as AuthenticatedRequest;
+    
+    try {
+      const systemRecipients = await storage.getSystemRecipients(authReq.user.userId);
+      res.json(systemRecipients);
+    } catch (error) {
+      console.error('System recipients fetch error:', error);
+      res.status(500).json({ message: 'Failed to fetch system recipients' });
+    }
+  });
+
   // Convert account to trial (for fixing stuck accounts)
   app.post('/api/subscription/convert-to-trial', authenticateToken, async (req, res) => {
     const authReq = req as AuthenticatedRequest;
