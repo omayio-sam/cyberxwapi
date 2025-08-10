@@ -40,15 +40,24 @@ class WhatsAppService {
     
     console.log('Initializing WhatsApp service...');
     
-    // Auto-restore existing sessions instead of resetting them
+    // Only restore sessions that have valid credentials, no automatic QR generation
     try {
       const connectedInstances = await storage.getAllConnectedInstances();
-      console.log(`Found ${connectedInstances.length} previously connected instances, attempting to restore...`);
+      console.log(`Found ${connectedInstances.length} previously connected instances, attempting to restore only existing valid sessions...`);
       
       for (const instance of connectedInstances) {
         try {
-          await this.autoRestoreSession(instance.userId);
-          console.log(`Auto-restored session for user: ${instance.userId}`);
+          // Only attempt restore if we have session data - no QR generation
+          if (instance.sessionData?.creds?.me) {
+            await this.autoRestoreSession(instance.userId);
+            console.log(`Auto-restored session for user: ${instance.userId}`);
+          } else {
+            console.log(`No valid session data for user ${instance.userId}, marking as disconnected (user must manually generate QR)`);
+            await storage.updateInstance(instance._id, { 
+              isConnected: false,
+              qrCode: undefined 
+            });
+          }
         } catch (error) {
           console.log(`Could not auto-restore session for user ${instance.userId}, marking as disconnected`);
           await storage.updateInstance(instance._id, { 
@@ -62,7 +71,7 @@ class WhatsAppService {
     }
     
     this.initialized = true;
-    console.log('WhatsApp service initialization complete - auto-restoration attempted');
+    console.log('WhatsApp service initialization complete - existing sessions restored, no automatic QR generation');
   }
 
   async clearSession(userId: string): Promise<void> {
@@ -366,6 +375,7 @@ class WhatsAppService {
         auth: state,
         printQRInTerminal: false,
         browser: ['CYBERX(API)', 'CYBERX(API)', 'Windows'],
+        qrTimeout: 60000, // 60 seconds timeout for QR generation
       });
 
       let qrCode: string | null = null;
