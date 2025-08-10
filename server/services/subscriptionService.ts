@@ -316,8 +316,10 @@ export class SubscriptionService {
   }
 
   // Get subscription plans
-  getAvailablePlans(): typeof SUBSCRIPTION_PLANS {
-    return SUBSCRIPTION_PLANS;
+  getAvailablePlans(): Partial<typeof SUBSCRIPTION_PLANS> {
+    // Return all plans except the trial plan (trial is only for new users, not for upgrades)
+    const { trial, ...availablePlans } = SUBSCRIPTION_PLANS;
+    return availablePlans;
   }
 
   // Calculate remaining days for subscription
