@@ -829,7 +829,6 @@ console.log(data);`;
               </CardTitle>
               <p className="text-sm text-slate-600 mt-1">
                 Send messages to all users who have previously received messages from your system.
-                <span className="font-medium text-orange-600">Rate limited:</span> Messages sent in batches of 10 every 30 seconds to comply with WhatsApp policies.
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
