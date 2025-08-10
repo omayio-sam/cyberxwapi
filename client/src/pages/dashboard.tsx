@@ -105,7 +105,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row overflow-x-hidden max-w-full">
       {/* Mobile Overlay */}
       {isMobileMenuOpen && (
         <div 
@@ -129,7 +129,7 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content */}
-      <div className="w-full lg:pl-64 min-h-screen bg-background">
+      <div className="w-full lg:pl-64 min-h-screen bg-background overflow-x-hidden max-w-full">
         {/* Top Navigation */}
         <DashboardTopNav
           user={user}

@@ -67,7 +67,7 @@ export function OverviewPage() {
   };
 
   return (
-    <div className="space-responsive-md">
+    <div className="space-responsive-md overflow-x-hidden max-w-full">
       {/* Header */}
       <div className="space-responsive-xs">
         <h1 className="text-responsive-3xl font-bold text-foreground">Dashboard Overview</h1>
@@ -75,7 +75,7 @@ export function OverviewPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid-responsive-auto gap-responsive-md">
+      <div className="grid-responsive-auto gap-responsive-md overflow-x-hidden max-w-full">
         <Card>
           <CardContent className="p-responsive-md">
             <div className="flex items-center justify-between">
@@ -146,7 +146,7 @@ export function OverviewPage() {
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid-responsive gap-responsive-md">
+      <div className="grid-responsive gap-responsive-md overflow-x-hidden max-w-full">
         {/* WhatsApp Connection */}
         <Card>
           <CardHeader>
