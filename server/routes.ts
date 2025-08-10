@@ -8,6 +8,7 @@ import { darajaService } from "./services/daraja";
 import { subscriptionService } from "./services/subscriptionService";
 import { authenticateToken, authenticateApiKey, AuthenticatedRequest } from "./middleware/auth";
 import { generalRateLimit, authRateLimit, apiRateLimit } from "./middleware/rateLimit";
+import { apiRateLimiter, rateLimitMiddleware } from "./middleware/apiRateLimiter";
 import { 
   loginSchema, 
   registerSchema, 
@@ -1328,7 +1329,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Public API endpoint for sending messages - uses simple hex API keys (alternative route)
   app.post('/api/whatsapp/send', 
-    apiRateLimit.middleware(),
+    rateLimitMiddleware, // Add advanced rate limiting middleware
     authenticateApiKey,
     async (req, res) => {
       const authReq = req as AuthenticatedRequest;
@@ -1356,8 +1357,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         try {
-          // Send the message
-          const result = await whatsappService.sendMessage(
+          // Use advanced rate limiting system
+          const result = await apiRateLimiter.checkRateLimit(
+            req,
             authReq.user.userId,
             validatedData.to,
             validatedData.message
@@ -1366,8 +1368,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Update message status
           await storage.updateMessageStatus(
             messageEntry._id,
-            'sent',
-            result.messageId
+            result.queued ? 'queued' : 'sent',
+            result.messageId || 'queued'
           );
 
           // Update API key usage statistics and user activity
@@ -1593,6 +1595,149 @@ export async function registerRoutes(app: Express): Promise<Server> {
             error: 'Failed to send message',
           });
         }
+      }
+    }
+  );
+
+  // Ultra-flexible external API endpoint - accepts any format with API key anywhere
+  app.post('/api/v1/send', 
+    rateLimitMiddleware,
+    authenticateApiKey,
+    async (req, res) => {
+      const authReq = req as AuthenticatedRequest;
+      
+      try {
+        // Extract data from anywhere in the request
+        const { to, message, phone, text, recipient, msg } = req.body;
+        const phoneNumber = to || phone || recipient;
+        const messageText = message || text || msg;
+
+        if (!phoneNumber || !messageText) {
+          return res.status(400).json({
+            success: false,
+            error: 'Phone number and message are required',
+            hint: 'Use "to"/"phone"/"recipient" for phone number and "message"/"text"/"msg" for message content'
+          });
+        }
+
+        // Get user's instance to log the message
+        const instance = await storage.getInstanceByUserId(authReq.user.userId);
+        if (!instance) {
+          return res.status(400).json({ 
+            success: false, 
+            error: 'No active WhatsApp instance found' 
+          });
+        }
+        
+        // Create message history entry
+        const messageEntry = await storage.createMessageHistory({
+          userId: authReq.user.userId,
+          instanceId: instance._id,
+          apiKeyId: (req as any).apiKeyId,
+          recipient: phoneNumber,
+          message: messageText,
+          status: 'pending',
+        });
+
+        try {
+          // Use advanced rate limiting system
+          const result = await apiRateLimiter.checkRateLimit(
+            req,
+            authReq.user.userId,
+            phoneNumber,
+            messageText
+          );
+
+          // Update message status
+          await storage.updateMessageStatus(
+            messageEntry._id,
+            result.queued ? 'queued' : 'sent',
+            result.messageId || 'queued'
+          );
+
+          // Update API key usage statistics and user activity
+          const activeApiKey = await storage.getApiKeyById((req as any).apiKeyId);
+          if (activeApiKey) {
+            await storage.updateApiKey(activeApiKey._id, {
+              creditsUsed: (activeApiKey.creditsUsed || 0) + 1,
+              lastUsedAt: new Date()
+            });
+          }
+
+          await storage.updateUser(authReq.user.userId, {
+            lastLoginAt: new Date()
+          });
+
+          const queueStatus = apiRateLimiter.getQueueStatus(req);
+
+          res.json({
+            success: true,
+            messageId: result.messageId,
+            status: result.queued ? 'queued' : 'sent',
+            queue: {
+              size: queueStatus.queueSize,
+              estimatedWaitTime: queueStatus.estimatedWaitTime
+            }
+          });
+
+        } catch (error) {
+          console.error('API v1 message send error:', error);
+          
+          // Update message status to failed
+          await storage.updateMessageStatus(
+            messageEntry._id,
+            'failed',
+            undefined,
+            error instanceof Error ? error.message : 'Unknown error'
+          );
+
+          return res.status(500).json({
+            success: false,
+            error: 'Failed to send message: ' + (error instanceof Error ? error.message : 'Unknown error')
+          });
+        }
+
+      } catch (error) {
+        console.error('API v1 validation or database error:', error);
+        return res.status(400).json({
+          success: false,
+          error: error instanceof Error ? error.message : 'Invalid request'
+        });
+      }
+    }
+  );
+
+  // API rate limiting status endpoint
+  app.get('/api/v1/status', 
+    rateLimitMiddleware,
+    authenticateApiKey,
+    async (req, res) => {
+      try {
+        const stats = apiRateLimiter.getSenderStats(req);
+        
+        res.json({
+          success: true,
+          rateLimiting: {
+            senderKey: stats.senderKey.startsWith('api:') ? 'API Key' : 'IP Address',
+            currentWindow: {
+              messagesSent: stats.currentWindow.messageCount,
+              maxMessages: stats.currentWindow.maxMessages,
+              windowDuration: `${stats.currentWindow.windowDuration / 1000}s`,
+              windowResetTime: new Date(stats.currentWindow.windowStart + stats.currentWindow.windowDuration).toISOString()
+            },
+            queue: {
+              size: stats.queue.size,
+              estimatedWaitTime: `${stats.queue.estimatedWaitTime / 1000}s`
+            },
+            lastMessageSent: stats.lastSentTime > 0 ? new Date(stats.lastSentTime).toISOString() : null
+          }
+        });
+      } catch (error) {
+        console.error('API status error:', error);
+        res.status(500).json({
+          success: false,
+          error: 'Failed to get rate limiting status'
+        });
       }
     }
   );
