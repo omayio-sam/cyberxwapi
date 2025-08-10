@@ -21,7 +21,8 @@ import {
   Info,
   Timer,
   Key,
-  Phone
+  Phone,
+  Copy
 } from 'lucide-react';
 
 interface WhatsAppInstance {
@@ -511,15 +512,39 @@ export function InstanceManagementPage() {
                           Instance: <span className="font-mono bg-background px-2 py-1 rounded">{instances.find(i => i.instanceId === selectedInstanceId)?.displayName || '1'}</span>
                         </p>
                       </div>
-                      <div className="text-center">
-                        <p className="text-sm text-foreground mb-2 font-medium">
-                          Enter this code in WhatsApp
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Open WhatsApp → Settings → Linked Devices → Link a Device → Link with phone number instead → Enter the code above
-                        </p>
+                      <div className="text-left bg-background/50 rounded-lg p-4 border">
+                        <h4 className="font-semibold text-foreground mb-3 text-center">
+                          Follow these steps to link your WhatsApp:
+                        </h4>
+                        <ol className="text-sm text-muted-foreground space-y-2">
+                          <li className="flex items-start">
+                            <span className="inline-flex items-center justify-center w-6 h-6 bg-primary/10 rounded-full text-primary text-xs font-bold mr-3 mt-0.5">1</span>
+                            Open WhatsApp on your phone ({phoneNumberForPairing})
+                          </li>
+                          <li className="flex items-start">
+                            <span className="inline-flex items-center justify-center w-6 h-6 bg-primary/10 rounded-full text-primary text-xs font-bold mr-3 mt-0.5">2</span>
+                            Go to <strong>Settings → Linked Devices</strong>
+                          </li>
+                          <li className="flex items-start">
+                            <span className="inline-flex items-center justify-center w-6 h-6 bg-primary/10 rounded-full text-primary text-xs font-bold mr-3 mt-0.5">3</span>
+                            Tap <strong>"Link a Device"</strong>
+                          </li>
+                          <li className="flex items-start">
+                            <span className="inline-flex items-center justify-center w-6 h-6 bg-primary/10 rounded-full text-primary text-xs font-bold mr-3 mt-0.5">4</span>
+                            Tap <strong>"Link with phone number instead"</strong>
+                          </li>
+                          <li className="flex items-start">
+                            <span className="inline-flex items-center justify-center w-6 h-6 bg-primary/10 rounded-full text-primary text-xs font-bold mr-3 mt-0.5">5</span>
+                            Enter the code: <span className="font-mono font-bold bg-primary/10 px-2 py-1 rounded">{pairCode}</span>
+                          </li>
+                        </ol>
+                        <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                          <p className="text-xs text-blue-700 dark:text-blue-300">
+                            <strong>Important:</strong> WhatsApp may not show an automatic notification. You need to manually navigate to Settings → Linked Devices → Link a Device to see the option to enter the pair code.
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                      <div className="flex flex-col sm:flex-row gap-2 justify-center mt-4">
                         <Button
                           variant="outline"
                           onClick={() => {
@@ -528,6 +553,7 @@ export function InstanceManagementPage() {
                           }}
                           className="w-full sm:w-auto"
                         >
+                          <Copy className="w-4 h-4 mr-2" />
                           Copy Code
                         </Button>
                         <Button
