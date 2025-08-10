@@ -101,7 +101,7 @@ export function DashboardTopNav({
     const timeLeft = getTimeRemaining(subscriptionData.endDate);
     
     if (timeLeft.expired) {
-      return 'Plan expired';
+      return 'Trial Expired';
     }
     
     if (subscriptionData.status === 'trial') {
@@ -113,7 +113,7 @@ export function DashboardTopNav({
       return `${planName}: ${timeLeft.days} day${timeLeft.days !== 1 ? 's' : ''} remaining`;
     }
     
-    return 'Plan expired';
+    return 'Trial Expired';
   };
 
 
@@ -145,10 +145,10 @@ export function DashboardTopNav({
                     </span>
                   </div>
                   <div className="hidden sm:block text-left min-w-0">
-                    <p className="text-responsive-sm font-medium text-foreground truncate max-w-32">
-                      {user.email}
+                    <p className="text-xs text-muted-foreground truncate max-w-32">
+                      upgrade plan :{user.email}
                     </p>
-                    <p className="text-xs text-muted-foreground truncate">{getSubscriptionText()}</p>
+                    <p className="text-responsive-sm font-medium text-foreground truncate">{getSubscriptionText()}</p>
                   </div>
                 </div>
                 <ChevronDown className="w-4 h-4 text-muted-foreground hidden sm:block flex-shrink-0" />
@@ -157,8 +157,8 @@ export function DashboardTopNav({
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{user.email}</p>
-                  <p className="text-xs leading-none text-muted-foreground">
+                  <p className="text-xs leading-none text-muted-foreground">upgrade plan :{user.email}</p>
+                  <p className="text-sm font-medium leading-none">
                     {getSubscriptionText()}
                   </p>
                 </div>
