@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,7 @@ interface MessageHistory {
 }
 
 export function MessagesPage() {
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -110,26 +112,46 @@ export function MessagesPage() {
   };
 
   const exportMessages = () => {
-    if (!filteredMessages.length) return;
+    if (!filteredMessages.length) {
+      toast({
+        title: "No Messages to Export",
+        description: "There are no messages matching your current filters to export.",
+        variant: "destructive",
+      });
+      return;
+    }
     
-    const csv = [
-      ['Date', 'Recipient', 'Message', 'Status', 'Message ID'].join(','),
-      ...filteredMessages.map(msg => [
-        `"${formatDate(msg.createdAt)}"`,
-        `"${msg.recipient}"`,
-        `"${msg.message.replace(/"/g, '""')}"`,
-        `"${msg.status}"`,
-        `"${msg.messageId || 'N/A'}"`
-      ].join(','))
-    ].join('\n');
+    try {
+      const csv = [
+        ['Date', 'Recipient', 'Message', 'Status', 'Message ID'].join(','),
+        ...filteredMessages.map(msg => [
+          `"${formatDate(msg.createdAt)}"`,
+          `"${msg.recipient}"`,
+          `"${msg.message.replace(/"/g, '""')}"`,
+          `"${msg.status}"`,
+          `"${msg.messageId || 'N/A'}"`
+        ].join(','))
+      ].join('\n');
 
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `messages-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `messages-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Export Successful",
+        description: `Successfully exported ${filteredMessages.length} messages to CSV file.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Export Failed",
+        description: "Failed to export messages. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (

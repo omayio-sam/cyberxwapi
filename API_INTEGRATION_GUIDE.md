@@ -42,8 +42,34 @@ async function sendWhatsAppMessage(phoneNumber, message) {
 sendWhatsAppMessage('254713881613', 'Hello from my website!');
 ```
 
-### jQuery Example
+### jQuery Example with Toast Notifications
 ```javascript
+// Simple toast function for jQuery
+function showToast(title, message, type = 'success') {
+    // Remove existing toasts
+    $('.toast').remove();
+    
+    // Create toast HTML
+    const toastHtml = `
+        <div class="toast ${type}">
+            <strong>${title}:</strong> ${message}
+        </div>
+    `;
+    
+    // Add to body
+    $('body').append(toastHtml);
+    
+    // Show with animation
+    setTimeout(() => $('.toast').addClass('show'), 100);
+    
+    // Auto-remove after 4 seconds
+    setTimeout(() => {
+        $('.toast').removeClass('show');
+        setTimeout(() => $('.toast').remove(), 300);
+    }, 4000);
+}
+
+// Send message with toast feedback
 $.ajax({
     url: 'http://localhost:5000/api/send-message',
     method: 'POST',
@@ -57,23 +83,83 @@ $.ajax({
     }),
     success: function(response) {
         if (response.success) {
-            alert('Message sent! ID: ' + response.messageId);
+            showToast('Success', 'Message sent! ID: ' + response.messageId, 'success');
         }
     },
     error: function(xhr, status, error) {
-        alert('Error: ' + error);
+        showToast('Error', 'Error: ' + error, 'error');
     }
 });
 ```
 
 ## 2. HTML Form Integration
 
-### Contact Form Example
+### Contact Form Example with Toast Notifications
 ```html
 <!DOCTYPE html>
 <html>
 <head>
     <title>WhatsApp Integration</title>
+    <style>
+        /* Simple toast notification styles */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            z-index: 9999;
+            min-width: 300px;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .toast.success { background-color: #10b981; }
+        .toast.error { background-color: #ef4444; }
+        
+        form {
+            max-width: 400px;
+            margin: 50px auto;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        
+        label {
+            display: block;
+            margin: 10px 0 5px;
+            font-weight: bold;
+        }
+        
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        
+        button {
+            background: #007bff;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+        }
+        
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
 </head>
 <body>
     <form id="messageForm">
@@ -87,6 +173,29 @@ $.ajax({
     </form>
 
     <script>
+        // Toast notification function
+        function showNotification(message, type = 'success') {
+            // Remove existing toasts
+            const existingToasts = document.querySelectorAll('.toast');
+            existingToasts.forEach(toast => toast.remove());
+            
+            // Create new toast
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            
+            // Add to DOM
+            document.body.appendChild(toast);
+            
+            // Show with animation
+            setTimeout(() => toast.classList.add('show'), 100);
+            
+            // Auto-remove after 4 seconds
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
         document.getElementById('messageForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             
@@ -109,13 +218,14 @@ $.ajax({
                 const result = await response.json();
                 
                 if (result.success) {
-                    alert('Message sent successfully! ID: ' + result.messageId);
+                    // Show success notification
+                    showNotification('Message sent successfully! ID: ' + result.messageId, 'success');
                     document.getElementById('messageForm').reset();
                 } else {
-                    alert('Failed to send message: ' + result.error);
+                    showNotification('Failed to send message: ' + result.error, 'error');
                 }
             } catch (error) {
-                alert('Error: ' + error.message);
+                showNotification('Error: ' + error.message, 'error');
             }
         });
     </script>
