@@ -482,24 +482,24 @@ const data = await response.json();
 console.log(data);`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-responsive-md">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-slate-900">API Playground</h1>
-        <p className="text-slate-600 mt-2">Test your WhatsApp API with single messages, bulk uploads, or system broadcasts</p>
+        <h1 className="text-responsive-2xl font-bold text-foreground">API Playground</h1>
+        <p className="text-responsive-base text-muted-foreground mt-2">Test your WhatsApp API with single messages, bulk uploads, or system broadcasts</p>
       </div>
 
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="single">Single Message</TabsTrigger>
-          <TabsTrigger value="bulk">Bulk Messages</TabsTrigger>
-          <TabsTrigger value="system">System Recipients</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 h-auto">
+          <TabsTrigger value="single" className="text-responsive-sm py-3">Single Message</TabsTrigger>
+          <TabsTrigger value="bulk" className="text-responsive-sm py-3">Bulk Messages</TabsTrigger>
+          <TabsTrigger value="system" className="text-responsive-sm py-3">System Recipients</TabsTrigger>
         </TabsList>
 
         {/* Single Message Tab */}
-        <TabsContent value="single" className="space-y-6">
-          <div className="grid lg:grid-cols-2 gap-6">
+        <TabsContent value="single" className="space-responsive-md">
+          <div className="grid-responsive">
             {/* Testing Form */}
             <Card>
               <CardHeader>

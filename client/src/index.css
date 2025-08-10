@@ -51,6 +51,156 @@
   --spacing: 0.25rem;
 }
 
+/* Enhanced Responsive Design Foundation */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px; /* Base font size for rem calculations */
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Responsive Container Classes */
+.container-fluid {
+  width: 100%;
+  max-width: 100vw;
+  padding-left: clamp(1rem, 5vw, 2rem);
+  padding-right: clamp(1rem, 5vw, 2rem);
+  margin: 0 auto;
+}
+
+.container-responsive {
+  width: 100%;
+  max-width: min(100vw - 2rem, 1400px);
+  padding-left: clamp(0.75rem, 3vw, 1.5rem);
+  padding-right: clamp(0.75rem, 3vw, 1.5rem);
+  margin: 0 auto;
+}
+
+/* Responsive Grid System */
+.grid-responsive {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.grid-responsive-2 {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+
+.grid-responsive-3 {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+/* Responsive Typography */
+.text-responsive-xs { font-size: clamp(0.75rem, 2.5vw, 0.875rem); }
+.text-responsive-sm { font-size: clamp(0.875rem, 3vw, 1rem); }
+.text-responsive-base { font-size: clamp(1rem, 3.5vw, 1.125rem); }
+.text-responsive-lg { font-size: clamp(1.125rem, 4vw, 1.25rem); }
+.text-responsive-xl { font-size: clamp(1.25rem, 4.5vw, 1.5rem); }
+.text-responsive-2xl { font-size: clamp(1.5rem, 5vw, 2rem); }
+.text-responsive-3xl { font-size: clamp(2rem, 6vw, 3rem); }
+
+/* Responsive Spacing */
+.space-responsive-sm > * + * { margin-top: clamp(0.5rem, 2vw, 1rem); }
+.space-responsive-md > * + * { margin-top: clamp(1rem, 3vw, 1.5rem); }
+.space-responsive-lg > * + * { margin-top: clamp(1.5rem, 4vw, 2rem); }
+
+/* Mobile-First Breakpoint System */
+@media screen and (max-width: 640px) {
+  html { font-size: 14px; }
+  .hide-mobile { display: none !important; }
+  .show-mobile { display: block !important; }
+}
+
+@media screen and (min-width: 641px) and (max-width: 768px) {
+  .hide-tablet { display: none !important; }
+  .show-tablet { display: block !important; }
+}
+
+@media screen and (min-width: 769px) and (max-width: 1024px) {
+  .hide-desktop-sm { display: none !important; }
+  .show-desktop-sm { display: block !important; }
+}
+
+@media screen and (min-width: 1025px) and (max-width: 1440px) {
+  .hide-desktop-md { display: none !important; }
+  .show-desktop-md { display: block !important; }
+}
+
+@media screen and (min-width: 1441px) {
+  .hide-desktop-lg { display: none !important; }
+  .show-desktop-lg { display: block !important; }
+}
+
+/* Responsive Tables */
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive table {
+  min-width: 600px;
+  width: 100%;
+}
+
+@media screen and (max-width: 768px) {
+  .table-responsive table {
+    min-width: 500px;
+  }
+  
+  .table-responsive td, 
+  .table-responsive th {
+    padding: 0.5rem !important;
+    font-size: 0.875rem !important;
+  }
+}
+
+/* Responsive Images */
+.img-responsive {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Flexible Layout Utilities */
+.flex-responsive {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(0.5rem, 2vw, 1rem);
+}
+
+.flex-responsive-col {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 2vw, 1rem);
+}
+
+/* Touch-Friendly Interactive Elements */
+@media (hover: none) and (pointer: coarse) {
+  button, 
+  a, 
+  [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 .dark {
   --background: hsl(0 0% 0%);
   --foreground: hsl(200 6.6667% 91.1765%);

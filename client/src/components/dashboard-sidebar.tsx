@@ -34,18 +34,18 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
   const SidebarContent = () => (
     <>
       {/* Logo and Brand */}
-      <div className="flex items-center space-x-2 px-4 py-3 border-b border-sidebar-border">
-        <div className="w-7 h-7 bg-sidebar-primary rounded-lg flex items-center justify-center">
-          <Phone className="w-4 h-4 text-sidebar-primary-foreground" />
+      <div className="flex items-center space-x-3 px-4 py-4 border-b border-sidebar-border">
+        <div className="w-8 h-8 bg-sidebar-primary rounded-lg flex items-center justify-center flex-shrink-0">
+          <Phone className="w-5 h-5 text-sidebar-primary-foreground" />
         </div>
-        <span className="text-lg font-bold text-sidebar-foreground hidden sm:block">CYBERX API</span>
+        <span className="text-lg font-bold text-sidebar-foreground truncate">CYBERX API</span>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-4">
+      <nav className="flex-1 px-3 py-4 overflow-y-auto">
         {/* Main Navigation */}
-        <div>
-          <ul className="space-y-2">
+        <div className="space-responsive-sm">
+          <ul className="space-y-1">
             {sidebarItems.map((item) => {
               const Icon = item.icon;
               const isActive = currentPage === item.id;
@@ -55,15 +55,15 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
                   <Button
                     variant={isActive ? "default" : "ghost"}
                     className={cn(
-                      "w-full justify-start text-left text-sm",
+                      "w-full justify-start text-left text-sm h-auto py-3 px-3",
                       isActive 
                         ? "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90" 
                         : "text-sidebar-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent"
                     )}
                     onClick={() => onPageChange(item.id)}
                   >
-                    <Icon className="w-4 h-4 mr-2" />
-                    <span className="hidden sm:block">{item.label}</span>
+                    <Icon className="w-4 h-4 mr-3 flex-shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </Button>
                 </li>
               );
@@ -77,11 +77,8 @@ export function DashboardSidebar({ currentPage, onPageChange }: DashboardSidebar
   );
 
   return (
-    <>
-      {/* Sidebar - Always visible and stuck, responsive width */}
-      <div className="fixed inset-y-0 left-0 z-30 w-16 sm:w-56 lg:w-64 bg-sidebar border-r border-sidebar-border shadow-sm flex flex-col h-screen">
-        <SidebarContent />
-      </div>
-    </>
+    <div className="w-full h-full bg-sidebar border-r border-sidebar-border shadow-sm flex flex-col">
+      <SidebarContent />
+    </div>
   );
 }

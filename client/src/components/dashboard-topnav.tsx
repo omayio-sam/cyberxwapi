@@ -120,29 +120,38 @@ export function DashboardTopNav({
 
   return (
     <header className="bg-card border-b border-border shadow-sm z-20 relative">
-      <div className="flex items-center justify-between px-4 py-3 lg:px-6">
+      <div className="container-responsive py-3 flex items-center justify-between">
+        
+        {/* Mobile Menu Button */}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="lg:hidden p-2"
+          onClick={onMobileMenuToggle}
+        >
+          {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </Button>
 
         {/* Right side - User profile and actions */}
-        <div className="flex items-center space-x-3 ml-auto">
-
+        <div className="flex items-center space-x-2 sm:space-x-3 ml-auto">
           {/* User Profile Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="flex items-center space-x-3 px-3 py-2 h-auto">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center">
-                    <span className="text-sm font-medium text-muted-foreground">
+              <Button variant="ghost" className="flex items-center space-x-2 sm:space-x-3 px-2 sm:px-3 py-2 h-auto">
+                <div className="flex items-center space-x-2 sm:space-x-3">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 bg-muted rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-xs sm:text-sm font-medium text-muted-foreground">
                       {getInitials(user.email)}
                     </span>
                   </div>
-                  <div className="hidden sm:block text-left">
-                    <p className="text-sm font-medium text-foreground truncate max-w-32">
+                  <div className="hidden sm:block text-left min-w-0">
+                    <p className="text-responsive-sm font-medium text-foreground truncate max-w-32">
                       {user.email}
                     </p>
-                    <p className="text-xs text-muted-foreground">{getSubscriptionText()}</p>
+                    <p className="text-xs text-muted-foreground truncate">{getSubscriptionText()}</p>
                   </div>
                 </div>
-                <ChevronDown className="w-4 h-4 text-muted-foreground hidden sm:block" />
+                <ChevronDown className="w-4 h-4 text-muted-foreground hidden sm:block flex-shrink-0" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">

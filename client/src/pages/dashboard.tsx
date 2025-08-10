@@ -105,7 +105,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background flex flex-col lg:flex-row">
       {/* Mobile Overlay */}
       {isMobileMenuOpen && (
         <div 
@@ -114,9 +114,9 @@ export default function Dashboard() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Responsive Sidebar */}
       <div className={`
-        fixed inset-y-0 left-0 z-30 transform transition-transform duration-300 ease-in-out lg:translate-x-0
+        fixed inset-y-0 left-0 z-30 w-64 transform transition-transform duration-300 ease-in-out lg:translate-x-0
         ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
       `}>
         <DashboardSidebar
@@ -129,11 +129,11 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content */}
-      <div className="pl-16 sm:pl-56 lg:pl-64 min-h-screen bg-background">
+      <div className="w-full lg:pl-64 min-h-screen bg-background">
         {/* Top Navigation */}
         <DashboardTopNav
           user={user}
-          subscription={subscription}
+          subscription={subscription || undefined}
           onLogout={handleLogout}
           onGoBack={handleGoBack}
           onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -144,7 +144,7 @@ export default function Dashboard() {
         />
         
         {/* Page Content */}
-        <main className="px-4 py-6 lg:px-8">
+        <main className="container-responsive py-4 sm:py-6 lg:py-8 space-responsive-md">
           {renderCurrentPage()}
         </main>
       </div>

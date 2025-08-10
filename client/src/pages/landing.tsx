@@ -68,17 +68,17 @@ export default function Landing() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+    <div className="min-h-screen bg-background text-foreground font-sans">
       {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
+      <header className="bg-card border-b border-border sticky top-0 z-50 shadow-sm">
+        <div className="container-responsive">
+          <div className="flex justify-between items-center py-4">
             <div className="flex items-center">
               <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-                  <Phone className="w-5 h-5 text-white" />
+                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                  <Phone className="w-5 h-5 text-primary-foreground" />
                 </div>
-                <span className="text-xl font-bold text-slate-900">CYBERX API</span>
+                <span className="text-responsive-lg font-bold text-foreground">CYBERX API</span>
               </div>
             </div>
             <div className="flex items-center space-x-4">
@@ -109,17 +109,17 @@ export default function Landing() {
 
       <main>
         {/* Hero Section */}
-        <section className="bg-white py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center">
-              <h1 className="text-4xl md:text-6xl font-bold text-slate-900 mb-6">
+        <section className="bg-card py-12 sm:py-16 lg:py-20">
+          <div className="container-responsive">
+            <div className="text-center space-responsive-lg">
+              <h1 className="text-responsive-3xl font-bold text-foreground">
                 WhatsApp API<br />
-                <span className="text-blue-600">Made Simple</span>
+                <span className="text-primary">Made Simple</span>
               </h1>
-              <p className="text-xl text-slate-600 mb-8 max-w-3xl mx-auto">
+              <p className="text-responsive-lg text-muted-foreground max-w-3xl mx-auto">
                 Connect your WhatsApp account and start sending messages programmatically with our easy-to-use REST API. No complex setup, just scan a QR code and you're ready to go.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <div className="flex-responsive justify-center">
                 <Button 
                   onClick={() => openAuthModal('register')}
                   size="lg"
