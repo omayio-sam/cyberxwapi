@@ -659,7 +659,8 @@ console.log(data);`;
                 <span>Bulk Messaging</span>
               </CardTitle>
               <p className="text-sm text-slate-600 mt-1">
-                Upload CSV, VCF, or Excel files to send messages to multiple recipients at once.
+                Upload CSV, VCF, or Excel files to send messages to multiple recipients. 
+                <span className="font-medium text-orange-600">Rate limited:</span> Messages sent in batches of 10 every 30 seconds to comply with WhatsApp policies.
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -747,7 +748,12 @@ console.log(data);`;
                   className="mt-1"
                 />
                 <p className="text-xs text-slate-500 mt-1">
-                  This message will be sent to all loaded contacts
+                  This message will be sent to all loaded contacts. 
+                  {contacts.length > 10 && (
+                    <span className="text-orange-600 font-medium">
+                      Large lists will be sent in batches to comply with WhatsApp rate limits.
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -760,7 +766,11 @@ console.log(data);`;
                 {bulkMessageMutation.isPending ? (
                   <>
                     <Clock className="w-4 h-4 mr-2 animate-spin" />
-                    Sending to {contacts.length} recipients...
+                    {contacts.length > 10 ? (
+                      `Sending in batches... (${contacts.length} total recipients)`
+                    ) : (
+                      `Sending to ${contacts.length} recipients...`
+                    )}
                   </>
                 ) : (
                   <>
@@ -820,6 +830,7 @@ console.log(data);`;
               </CardTitle>
               <p className="text-sm text-slate-600 mt-1">
                 Send messages to all users who have previously received messages from your system.
+                <span className="font-medium text-orange-600">Rate limited:</span> Messages sent in batches of 10 every 30 seconds to comply with WhatsApp policies.
               </p>
             </CardHeader>
             <CardContent className="space-y-6">

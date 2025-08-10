@@ -802,34 +802,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let failureCount = 0;
       const errors: string[] = [];
 
-      // Send messages to all recipients
-      for (const recipient of recipients) {
-        try {
-          const phoneNumber = recipient.phone || recipient;
-          if (!phoneNumber) {
+      // Rate limiting: Send messages in batches of 10 every 30 seconds
+      const BATCH_SIZE = 10;
+      const BATCH_DELAY_MS = 30000; // 30 seconds
+      
+      console.log(`📤 Starting bulk message send to ${recipients.length} recipients (batches of ${BATCH_SIZE} every ${BATCH_DELAY_MS/1000}s)`);
+
+      // Process recipients in batches
+      for (let batchIndex = 0; batchIndex < recipients.length; batchIndex += BATCH_SIZE) {
+        const batch = recipients.slice(batchIndex, batchIndex + BATCH_SIZE);
+        const batchNumber = Math.floor(batchIndex / BATCH_SIZE) + 1;
+        const totalBatches = Math.ceil(recipients.length / BATCH_SIZE);
+        
+        console.log(`📤 Processing batch ${batchNumber}/${totalBatches} (${batch.length} recipients)`);
+
+        // Send messages in current batch
+        for (const recipient of batch) {
+          try {
+            const phoneNumber = recipient.phone || recipient;
+            if (!phoneNumber) {
+              failureCount++;
+              errors.push(`Invalid recipient: ${JSON.stringify(recipient)}`);
+              continue;
+            }
+
+            // Send message via WhatsApp
+            await whatsappService.sendMessage(authReq.user.userId, phoneNumber, message);
+            
+            // Create message history record
+            await storage.createMessageHistory({
+              userId: authReq.user.userId,
+              instanceId: instance._id,
+              recipient: phoneNumber,
+              message: message,
+              status: 'sent'
+            });
+
+            successCount++;
+          } catch (error) {
             failureCount++;
-            errors.push(`Invalid recipient: ${JSON.stringify(recipient)}`);
-            continue;
+            const errorMsg = `Failed to send to ${recipient.phone || recipient}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+            errors.push(errorMsg);
+            console.error(errorMsg);
           }
+        }
 
-          // Send message via WhatsApp
-          await whatsappService.sendMessage(authReq.user.userId, phoneNumber, message);
-          
-          // Create message history record
-          await storage.createMessageHistory({
-            userId: authReq.user.userId,
-            instanceId: instance._id,
-            recipient: phoneNumber,
-            message: message,
-            status: 'sent'
-          });
-
-          successCount++;
-        } catch (error) {
-          failureCount++;
-          const errorMsg = `Failed to send to ${recipient.phone || recipient}: ${error instanceof Error ? error.message : 'Unknown error'}`;
-          errors.push(errorMsg);
-          console.error(errorMsg);
+        // Wait 30 seconds before next batch (except for the last batch)
+        if (batchIndex + BATCH_SIZE < recipients.length) {
+          console.log(`⏰ Waiting ${BATCH_DELAY_MS/1000} seconds before next batch to comply with WhatsApp rate limits...`);
+          await new Promise(resolve => setTimeout(resolve, BATCH_DELAY_MS));
         }
       }
 
@@ -925,27 +946,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let failureCount = 0;
       const errors: string[] = [];
 
-      // Send messages to all system recipients
-      for (const recipient of systemRecipients) {
-        try {
-          // Send message via WhatsApp
-          await whatsappService.sendMessage(authReq.user.userId, recipient.phoneNumber, message);
-          
-          // Create message history record
-          await storage.createMessageHistory({
-            userId: authReq.user.userId,
-            instanceId: instance._id,
-            recipient: recipient.phoneNumber,
-            message: message,
-            status: 'sent'
-          });
+      // Rate limiting: Send messages in batches of 10 every 30 seconds
+      const BATCH_SIZE = 10;
+      const BATCH_DELAY_MS = 30000; // 30 seconds
+      
+      console.log(`📤 Starting system broadcast to ${systemRecipients.length} recipients (batches of ${BATCH_SIZE} every ${BATCH_DELAY_MS/1000}s)`);
 
-          successCount++;
-        } catch (error) {
-          failureCount++;
-          const errorMsg = `Failed to send to ${recipient.phoneNumber}: ${error instanceof Error ? error.message : 'Unknown error'}`;
-          errors.push(errorMsg);
-          console.error(errorMsg);
+      // Process recipients in batches
+      for (let batchIndex = 0; batchIndex < systemRecipients.length; batchIndex += BATCH_SIZE) {
+        const batch = systemRecipients.slice(batchIndex, batchIndex + BATCH_SIZE);
+        const batchNumber = Math.floor(batchIndex / BATCH_SIZE) + 1;
+        const totalBatches = Math.ceil(systemRecipients.length / BATCH_SIZE);
+        
+        console.log(`📤 Processing batch ${batchNumber}/${totalBatches} (${batch.length} recipients)`);
+
+        // Send messages in current batch
+        for (const recipient of batch) {
+          try {
+            // Send message via WhatsApp
+            await whatsappService.sendMessage(authReq.user.userId, recipient.phoneNumber, message);
+            
+            // Create message history record
+            await storage.createMessageHistory({
+              userId: authReq.user.userId,
+              instanceId: instance._id,
+              recipient: recipient.phoneNumber,
+              message: message,
+              status: 'sent'
+            });
+
+            successCount++;
+          } catch (error) {
+            failureCount++;
+            const errorMsg = `Failed to send to ${recipient.phoneNumber}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+            errors.push(errorMsg);
+            console.error(errorMsg);
+          }
+        }
+
+        // Wait 30 seconds before next batch (except for the last batch)
+        if (batchIndex + BATCH_SIZE < systemRecipients.length) {
+          console.log(`⏰ Waiting ${BATCH_DELAY_MS/1000} seconds before next batch to comply with WhatsApp rate limits...`);
+          await new Promise(resolve => setTimeout(resolve, BATCH_DELAY_MS));
         }
       }
 
