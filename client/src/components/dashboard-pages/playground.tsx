@@ -849,21 +849,21 @@ console.log(data);`;
                 </div>
                 
                 {systemRecipients.length > 0 ? (
-                  <div className="max-h-60 overflow-y-auto border rounded-lg">
+                  <div className="table-responsive">
                     <table className="w-full text-sm">
                       <thead className="bg-slate-50">
                         <tr>
-                          <th className="text-left p-2 border-b">Phone Number</th>
-                          <th className="text-left p-2 border-b">Messages Received</th>
-                          <th className="text-left p-2 border-b">Last Message</th>
+                          <th className="text-left py-3 px-2 sm:px-4 font-medium text-muted-foreground text-responsive-sm">Phone Number</th>
+                          <th className="text-left py-3 px-2 sm:px-4 font-medium text-muted-foreground text-responsive-sm">Messages Received</th>
+                          <th className="text-left py-3 px-2 sm:px-4 font-medium text-muted-foreground text-responsive-sm">Last Message</th>
                         </tr>
                       </thead>
                       <tbody>
                         {systemRecipients.map((recipient, index) => (
-                          <tr key={index} className="border-b">
-                            <td className="p-2 font-mono">{recipient.phoneNumber}</td>
-                            <td className="p-2">{recipient.messageCount}</td>
-                            <td className="p-2">{new Date(recipient.lastMessageDate).toLocaleDateString()}</td>
+                          <tr key={recipient.phoneNumber || `recipient-${index}`} className="border-b border-border hover:bg-muted/50 transition-colors">
+                            <td className="py-3 px-2 sm:px-4 text-responsive-sm text-foreground font-medium font-mono">{recipient.phoneNumber}</td>
+                            <td className="py-3 px-2 sm:px-4 text-responsive-sm text-muted-foreground">{recipient.messageCount}</td>
+                            <td className="py-3 px-2 sm:px-4 text-responsive-sm text-muted-foreground">{new Date(recipient.lastMessageDate).toLocaleDateString()}</td>
                           </tr>
                         ))}
                       </tbody>
