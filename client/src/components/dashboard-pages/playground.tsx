@@ -659,8 +659,7 @@ console.log(data);`;
                 <span>Bulk Messaging</span>
               </CardTitle>
               <p className="text-sm text-slate-600 mt-1">
-                Upload CSV, VCF, or Excel files to send messages to multiple recipients. 
-                <span className="font-medium text-orange-600">Rate limited:</span> Messages sent in batches of 10 every 30 seconds to comply with WhatsApp policies.
+                Upload CSV, VCF, or Excel files to send messages to multiple recipients.
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
